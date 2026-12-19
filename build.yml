@@ -58,6 +58,9 @@ jobs:
 
       - name: Copy custom icons (optional)
         run: |
+          if [ -f wyrix_icons.zip ]; then
+            unzip -o wyrix_icons.zip
+          fi
           if [ -d icons/res ]; then
             cp -r icons/res/. tg/TMessagesProj/src/main/res/
             echo "icons copied"
