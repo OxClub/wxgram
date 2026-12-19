@@ -1,7 +1,14 @@
 name: Build WYRIX TELECHAT
 
 on:
+  push:
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
