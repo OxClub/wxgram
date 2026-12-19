@@ -26,7 +26,7 @@ def patch(path, old, new, count=1):
     print(f"patched: {path.name}")
 
 # 1. App name
-strings = find("strings.xml", "src/main/res/values/strings.xml")
+strings = find("strings.xml", "TMessagesProj/src/main/res/values/strings.xml")
 patch(strings, '<string name="AppName">Telegram</string>',
       f'<string name="AppName">{BRAND}</string>')
 
