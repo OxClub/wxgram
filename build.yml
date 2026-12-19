@@ -1,0 +1,78 @@
+name: Build WYRIX TELECHAT
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout this repo (script and icons)
+        uses: actions/checkout@v4
+
+      - name: Clone official Telegram source
+        run: git clone --depth 1 https://github.com/DrKLO/Telegram.git tg
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK parts
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Apply WYRIX changes
+        working-directory: tg
+        run: python3 ../apply_wyrix.py
+
+      - name: Set package name
+        working-directory: tg
+        run: |
+          if grep -q '^APP_PACKAGE' gradle.properties; then
+            sed -i 's/^APP_PACKAGE.*/APP_PACKAGE=com.wyrix.wxgram/' gradle.properties
+          else
+            echo 'APP_PACKAGE=com.wyrix.wxgram' >> gradle.properties
+          fi
+          grep APP_PACKAGE gradle.properties
+
+      - name: Set your Telegram API keys
+        working-directory: tg
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/public static int APP_ID = 4;/public static int APP_ID = ${TG_API_ID};/" $F
+          sed -i "s/public static String APP_HASH = \"[0-9a-f]*\";/public static String APP_HASH = \"${TG_API_HASH}\";/" $F
+          grep -n "APP_ID =" $F
+
+      - name: Add google-services.json
+        working-directory: tg
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: echo "$GSJ" > TMessagesProj_App/google-services.json
+
+      - name: Copy custom icons (optional)
+        run: |
+          if [ -d icons/res ]; then
+            cp -r icons/res/. tg/TMessagesProj/src/main/res/
+            echo "icons copied"
+          else
+            echo "no icons/res folder, keeping default icons"
+          fi
+
+      - name: Build debug APK
+        working-directory: tg
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wyrix-telechat-apk
+          path: tg/TMessagesProj_App/build/outputs/apk/**/*.apk
