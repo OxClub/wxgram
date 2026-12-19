@@ -31,11 +31,11 @@ patch(strings, '<string name="AppName">Telegram</string>',
       f'<string name="AppName">{BRAND}</string>')
 
 # 2. Play Store link (so "rate us"/update links don't point at Telegram)
-bv = find("BuildVars.java")
+bv = find("BuildVars.java", "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
 patch(bv, "id=org.telegram.messenger\"", "id=com.wyrix.wxgram\"")
 
 # 3. One-time channel prompt in LaunchActivity.onResume
-la = find("LaunchActivity.java")
+la = find("LaunchActivity.java", "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java")
 patch(la, "        showLanguageAlert(false);\n        Utilities.stageQueue.postRunnable(() -> {\n            ApplicationLoader.mainInterfacePausedStageQueue = false;",
 """        showLanguageAlert(false);
         showWyrixChannelPrompt();
