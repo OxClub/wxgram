@@ -44,6 +44,15 @@ jobs:
         working-directory: tg
         run: python3 ../apply_wyrix.py
 
+      - name: Force app label in manifests
+        working-directory: tg
+        run: |
+          for f in TMessagesProj/config/debug/AndroidManifest*.xml TMessagesProj/config/release/AndroidManifest*.xml; do
+            [ -f "$f" ] && sed -i -E 's#android:label="(@string/AppName(Beta)?|Telegram[^"]*)"#android:label="WYRIX TELECHAT"#' "$f"
+          done
+          echo "Manifest label check:"
+          grep -n 'android:label' TMessagesProj/config/debug/AndroidManifest*.xml TMessagesProj/config/release/AndroidManifest*.xml
+
       - name: Set package name
         working-directory: tg
         run: |
