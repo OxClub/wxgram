@@ -18,8 +18,13 @@ jobs:
       - name: Checkout this repo (script and icons)
         uses: actions/checkout@v4
 
-      - name: Clone official Telegram source
-        run: git clone --depth 1 https://github.com/DrKLO/Telegram.git tg
+      - name: Clone official Telegram source (with submodules)
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DrKLO/Telegram.git tg || {
+            rm -rf tg
+            git clone --recurse-submodules https://github.com/DrKLO/Telegram.git tg
+          }
+          ls tg/TMessagesProj_Modules/media | head
 
       - name: Set up Java
         uses: actions/setup-java@v4
