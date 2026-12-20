@@ -20,11 +20,8 @@ jobs:
           mkdir -p ../collected
           J=TMessagesProj/src/main/java/org/telegram
           for f in \
-            $J/ui/DialogsActivity.java \
-            $J/ui/Components/FilterTabsView.java \
-            $J/ui/FilterCreateActivity.java \
-            $J/ui/FiltersSetupActivity.java \
-            $J/messenger/MessagesController.java ; do
+            $J/ui/IntroActivity.java \
+            $J/messenger/LocaleController.java ; do
             if [ -f "$f" ]; then
               mkdir -p "../collected/$(dirname "$f")"
               cp "$f" "../collected/$f"
@@ -32,11 +29,14 @@ jobs:
               echo "MISSING: $f" >> ../collected/_missing.txt
             fi
           done
-          grep -rl "FilterTabsView" TMessagesProj/src/main/java > ../collected/_files_using_FilterTabsView.txt || true
-          grep -rl "dialogFilters" TMessagesProj/src/main/java | head -50 > ../collected/_files_using_dialogFilters.txt || true
-          find TMessagesProj/src/main/java \( -iname "*Tab*.java" -o -iname "*Filter*.java" \) | sort > ../collected/_tab_and_filter_files.txt
+          find TMessagesProj/src/main/res -iname "*intro*" -type f | sort > ../collected/_intro_resources.txt
+          grep -rl "IntroActivity" TMessagesProj/src/main/java | sort > ../collected/_files_using_IntroActivity.txt || true
+          find TMessagesProj/src/main/res -iname "*intro*" -type f | head -60 | while read -r r; do
+            mkdir -p "../collected/$(dirname "$r")"
+            cp "$r" "../collected/$r"
+          done
           echo "Collected:"
-          find ../collected -type f | sort
+          find ../collected -type f | sort | head -80
           du -sh ../collected
 
       - name: Upload
