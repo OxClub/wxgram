@@ -30,6 +30,31 @@ strings = find("strings.xml", "TMessagesProj/src/main/res/values/strings.xml")
 patch(strings, '<string name="AppName">Telegram</string>',
       f'<string name="AppName">{BRAND}</string>')
 
+# 1c. Replace "Telegram" in the app's own texts (all languages written in Latin letters).
+# Product names that belong to Telegram's servers (Premium, Stars, Ads, Passport, ...) and
+# any text containing a link are left alone, so nothing breaks.
+import re
+INAPP = BRAND
+_KEEP = r"(?!\s+(?:Premium|Ads?|Passport|Stars?|Business|Support|FAQ|Desktop|Web|Wallet|Gifts?)\b)"
+_WORD = re.compile(r"(?<![\w/.@-])Telegram" + _KEEP + r"(?!\w)")
+_STRING = re.compile(r"(<string\b[^>]*>)(.*?)(</string>)", re.S)
+_LINK = re.compile(r"https?://|t\.me|telegram\.(org|me)", re.I)
+
+def _rebrand_value(m):
+    head, body, tail = m.groups()
+    if _LINK.search(body):
+        return m.group(0)
+    return head + _WORD.sub(INAPP, body) + tail
+
+_total = 0
+for f in sorted((ROOT / "TMessagesProj/src/main/res").glob("values*/strings.xml")):
+    txt = f.read_text(encoding="utf-8")
+    new = _STRING.sub(_rebrand_value, txt)
+    if new != txt:
+        _total += len(_WORD.findall(txt)) - len(_WORD.findall(new))
+        f.write_text(new, encoding="utf-8")
+print(f"rebranded in-app texts: {_total} replacements")
+
 # 2. Play Store link (so "rate us"/update links don't point at Telegram)
 bv = find("BuildVars.java", "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
 patch(bv, "id=org.telegram.messenger\"", "id=com.wyrix.wxgram\"")
