@@ -42,7 +42,9 @@ jobs:
 
       - name: Apply WYRIX changes
         working-directory: tg
-        run: python3 ../apply_wyrix.py
+        run: |
+          python3 ../apply_wyrix.py
+          python3 ../apply_folders.py
 
       - name: Force app label in manifests
         working-directory: tg
