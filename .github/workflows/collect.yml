@@ -20,8 +20,11 @@ jobs:
           mkdir -p ../collected
           J=TMessagesProj/src/main/java/org/telegram
           for f in \
-            $J/ui/IntroActivity.java \
-            $J/messenger/LocaleController.java ; do
+            $J/ui/SettingsActivity.java \
+            $J/ui/ThemeActivity.java \
+            $J/ui/LoginActivity.java \
+            $J/ui/DataSettingsActivity.java \
+            $J/ui/ActionBar/Theme.java ; do
             if [ -f "$f" ]; then
               mkdir -p "../collected/$(dirname "$f")"
               cp "$f" "../collected/$f"
@@ -29,12 +32,14 @@ jobs:
               echo "MISSING: $f" >> ../collected/_missing.txt
             fi
           done
-          find TMessagesProj/src/main/res -iname "*intro*" -type f | sort > ../collected/_intro_resources.txt
-          grep -rl "IntroActivity" TMessagesProj/src/main/java | sort > ../collected/_files_using_IntroActivity.txt || true
-          find TMessagesProj/src/main/res -iname "*intro*" -type f | head -60 | while read -r r; do
+          find TMessagesProj/src/main/res -iname "*styles*.xml" -type f | sort > ../collected/_styles_files.txt
+          find TMessagesProj/src/main/res -iname "*splash*" | sort > ../collected/_splash_files.txt
+          find TMessagesProj/src/main/res -iname "*styles*.xml" -type f | while read -r r; do
             mkdir -p "../collected/$(dirname "$r")"
             cp "$r" "../collected/$r"
           done
+          grep -rn "importBotAuthorization" TMessagesProj/src/main/java | head -20 > ../collected/_bot_login_refs.txt || true
+          find TMessagesProj/src/main/java/org/telegram/ui -maxdepth 1 -name "*SettingsActivity.java" | sort > ../collected/_settings_pages.txt
           echo "Collected:"
           find ../collected -type f | sort | head -80
           du -sh ../collected
