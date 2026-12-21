@@ -47,6 +47,7 @@ jobs:
           python3 ../apply_wyrix.py
           python3 ../apply_folders.py
           python3 ../apply_extra.py
+          python3 ../apply_settings.py
           python3 ../apply_intro.py
 
       - name: Force app label in manifests
