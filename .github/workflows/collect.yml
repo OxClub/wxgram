@@ -20,11 +20,11 @@ jobs:
           mkdir -p ../collected
           J=TMessagesProj/src/main/java/org/telegram
           for f in \
-            $J/ui/SettingsActivity.java \
-            $J/ui/ThemeActivity.java \
-            $J/ui/LoginActivity.java \
-            $J/ui/DataSettingsActivity.java \
-            $J/ui/ActionBar/Theme.java ; do
+            $J/tgnet/TLObject.java \
+            $J/tgnet/InputSerializedData.java \
+            $J/tgnet/OutputSerializedData.java \
+            $J/tgnet/AbstractSerializedData.java \
+            $J/messenger/NotificationsController.java ; do
             if [ -f "$f" ]; then
               mkdir -p "../collected/$(dirname "$f")"
               cp "$f" "../collected/$f"
@@ -32,16 +32,14 @@ jobs:
               echo "MISSING: $f" >> ../collected/_missing.txt
             fi
           done
-          find TMessagesProj/src/main/res -iname "*styles*.xml" -type f | sort > ../collected/_styles_files.txt
-          find TMessagesProj/src/main/res -iname "*splash*" | sort > ../collected/_splash_files.txt
-          find TMessagesProj/src/main/res -iname "*styles*.xml" -type f | while read -r r; do
-            mkdir -p "../collected/$(dirname "$r")"
-            cp "$r" "../collected/$r"
+          T=$J/tgnet/TLRPC.java
+          for c in "class TL_auth_cancelCode " "class TL_auth_importAuthorization " "class auth_Authorization " "class TL_auth_authorization " "class TL_auth_logOut "; do
+            echo "=================== $c" >> ../collected/_tlrpc_samples.txt
+            grep -n -A32 "public static .*$c" "$T" | head -80 >> ../collected/_tlrpc_samples.txt || true
           done
-          grep -rn "importBotAuthorization" TMessagesProj/src/main/java | head -20 > ../collected/_bot_login_refs.txt || true
-          find TMessagesProj/src/main/java/org/telegram/ui -maxdepth 1 -name "*SettingsActivity.java" | sort > ../collected/_settings_pages.txt
+          ls $J/tgnet > ../collected/_tgnet_files.txt
           echo "Collected:"
-          find ../collected -type f | sort | head -80
+          find ../collected -type f | sort | head -40
           du -sh ../collected
 
       - name: Upload
