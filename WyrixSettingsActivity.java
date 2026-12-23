@@ -12,9 +12,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -47,6 +51,12 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int privacyHeaderRow;
     private int ghostTypingRow;
     private int ghostTypingInfoRow;
+    private int appearanceHeaderRow;
+    private int themeRow;
+    private int themeInfoRow;
+    private int toolsHeaderRow;
+    private int archiveRow;
+    private int archiveInfoRow;
     private int aboutHeaderRow;
     private int channelRow;
     private int aboutInfoRow;
@@ -67,6 +77,12 @@ public class WyrixSettingsActivity extends BaseFragment {
         privacyHeaderRow = rowCount++;
         ghostTypingRow = rowCount++;
         ghostTypingInfoRow = rowCount++;
+        appearanceHeaderRow = rowCount++;
+        themeRow = rowCount++;
+        themeInfoRow = rowCount++;
+        toolsHeaderRow = rowCount++;
+        archiveRow = rowCount++;
+        archiveInfoRow = rowCount++;
         aboutHeaderRow = rowCount++;
         channelRow = rowCount++;
         aboutInfoRow = rowCount++;
@@ -108,6 +124,10 @@ public class WyrixSettingsActivity extends BaseFragment {
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(value);
                 }
+            } else if (position == themeRow) {
+                toggleDarkBlueTheme();
+            } else if (position == archiveRow) {
+                archiveMutedChannels();
             } else if (position == channelRow) {
                 if (getParentActivity() != null) {
                     Browser.openUrl(getParentActivity(), CHANNEL_URL);
@@ -122,6 +142,56 @@ public class WyrixSettingsActivity extends BaseFragment {
         listView.setItemAnimator(itemAnimator);
 
         return fragmentView;
+    }
+
+    private void toggleDarkBlueTheme() {
+        boolean dark = !Theme.isCurrentThemeDark();
+        Theme.ThemeInfo info = Theme.getTheme(dark ? "Dark Blue" : "Blue");
+        if (info == null) {
+            return;
+        }
+        Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+        Theme.saveAutoNightThemeConfig();
+        Theme.applyTheme(info);
+        if (parentLayout != null) {
+            parentLayout.rebuildAllFragmentViews(true, true);
+        }
+    }
+
+    private void archiveMutedChannels() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final ArrayList<Long> ids = new ArrayList<>();
+        for (TLRPC.Dialog item : getMessagesController().getDialogs(0)) {
+            if (item == null || item.pinned || !DialogObject.isChatDialog(item.id)) {
+                continue;
+            }
+            TLRPC.Chat chat = getMessagesController().getChat(-item.id);
+            if (chat == null || !ChatObject.isChannelAndNotMegaGroup(chat)) {
+                continue;
+            }
+            if (!getMessagesController().isDialogMuted(item.id, 0)) {
+                continue;
+            }
+            ids.add(item.id);
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Archive muted channels");
+        if (ids.isEmpty()) {
+            builder.setMessage("There are no muted channels outside your Archive.");
+            builder.setPositiveButton("OK", null);
+        } else {
+            builder.setMessage("Move " + ids.size() + " muted channels to your Archive? You can unarchive them any time.");
+            builder.setPositiveButton("Archive", (d, w) -> getMessagesController().addDialogToFolder(ids, 1, -1, null, 0));
+            builder.setNegativeButton("Cancel", null);
+        }
+        showDialog(builder.create());
+    }
+
+    @Override
+    protected boolean useSimpleActionBar() {
+        return true;
     }
 
     @Override
@@ -150,13 +220,17 @@ public class WyrixSettingsActivity extends BaseFragment {
                     textCell.setCanDisable(false);
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setIcon(0);
-                    textCell.setText("Join our official channel", false);
+                    textCell.setText(position == archiveRow ? "Archive muted channels" : "Join our official channel", false);
                     break;
                 }
                 case 2: {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == privacyHeaderRow) {
                         headerCell.setText("Ghost mode");
+                    } else if (position == appearanceHeaderRow) {
+                        headerCell.setText("Appearance");
+                    } else if (position == toolsHeaderRow) {
+                        headerCell.setText("Chat list tools");
                     } else if (position == aboutHeaderRow) {
                         headerCell.setText("About");
                     }
@@ -166,6 +240,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextCheckCell checkCell = (TextCheckCell) holder.itemView;
                     if (position == ghostTypingRow) {
                         checkCell.setTextAndCheck("Hide typing status", prefs().getBoolean(KEY_GHOST_TYPING, false), false);
+                    } else if (position == themeRow) {
+                        checkCell.setTextAndCheck("Dark blue theme", Theme.isCurrentThemeDark(), false);
                     }
                     break;
                 }
@@ -173,6 +249,10 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == ghostTypingInfoRow) {
                         cell.setText("People won't see \"typing...\" while you write to them.");
+                    } else if (position == themeInfoRow) {
+                        cell.setText("Uses Telegram's dark blue theme, which matches the WYRIX logo. Turn it off to go back to the light theme.");
+                    } else if (position == archiveInfoRow) {
+                        cell.setText("Moves muted channels that are not pinned into your Archive. You can unarchive them any time.");
                     } else if (position == aboutInfoRow) {
                         cell.setText("WYRIX TELECHAT is an unofficial client for the Telegram network.");
                     }
@@ -184,7 +264,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == ghostTypingRow || position == channelRow;
+            return position == ghostTypingRow || position == themeRow || position == archiveRow || position == channelRow;
         }
 
         @Override
@@ -214,11 +294,11 @@ public class WyrixSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == privacyHeaderRow || position == aboutHeaderRow) {
+            if (position == privacyHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
                 return 2;
-            } else if (position == ghostTypingRow) {
+            } else if (position == ghostTypingRow || position == themeRow) {
                 return 3;
-            } else if (position == ghostTypingInfoRow || position == aboutInfoRow) {
+            } else if (position == ghostTypingInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
                 return 4;
             } else {
                 return 1;
