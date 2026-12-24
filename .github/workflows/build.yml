@@ -49,6 +49,7 @@ jobs:
           python3 ../apply_extra.py
           python3 ../apply_settings.py
           python3 ../apply_fixes.py
+          python3 ../apply_quiet.py
           python3 ../apply_intro.py
 
       - name: Force app label in manifests
@@ -97,6 +98,27 @@ jobs:
             echo "icons copied"
           else
             echo "no icons/res folder, keeping default icons"
+          fi
+
+      - name: Use my own signing key (if provided)
+        working-directory: tg
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/release.keystore
+            sed -i '/^RELEASE_STORE_PASSWORD=/d;/^RELEASE_KEY_ALIAS=/d;/^RELEASE_KEY_PASSWORD=/d' gradle.properties
+            {
+              echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+              echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> gradle.properties
+            echo "Signing with YOUR key"
+          else
+            echo "No signing secrets found: using Telegram's public sample key. Do not share this APK."
           fi
 
       - name: Keep only 64-bit ARM (much smaller APK)
