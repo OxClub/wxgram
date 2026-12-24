@@ -9,41 +9,147 @@ on:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Clone official Telegram source
         run: git clone --depth 1 https://github.com/DrKLO/Telegram.git tg
 
-      - name: Pick the files
+      - name: Build the maps
         working-directory: tg
         run: |
-          mkdir -p ../collected
-          J=TMessagesProj/src/main/java/org/telegram
-          for f in \
-            $J/tgnet/TLObject.java \
-            $J/tgnet/InputSerializedData.java \
-            $J/tgnet/OutputSerializedData.java \
-            $J/tgnet/AbstractSerializedData.java \
-            $J/messenger/NotificationsController.java ; do
-            if [ -f "$f" ]; then
-              mkdir -p "../collected/$(dirname "$f")"
-              cp "$f" "../collected/$f"
-            else
-              echo "MISSING: $f" >> ../collected/_missing.txt
-            fi
-          done
-          T=$J/tgnet/TLRPC.java
-          for c in "class TL_auth_cancelCode " "class TL_auth_importAuthorization " "class auth_Authorization " "class TL_auth_authorization " "class TL_auth_logOut "; do
-            echo "=================== $c" >> ../collected/_tlrpc_samples.txt
-            grep -n -A32 "public static .*$c" "$T" | head -80 >> ../collected/_tlrpc_samples.txt || true
-          done
-          ls $J/tgnet > ../collected/_tgnet_files.txt
-          echo "Collected:"
-          find ../collected -type f | sort | head -40
-          du -sh ../collected
+          mkdir -p ../maps
+          SRC=TMessagesProj/src/main/java
 
-      - name: Upload
+          # 1. Every Java file with its classes and methods
+          find $SRC -name '*.java' | sort | while read -r f; do
+            n=$(wc -l < "$f")
+            echo "### $f  ($n lines)"
+            if [ "$n" -gt 60000 ]; then
+              echo "(too large for a method list, see _tlrpc_classes.txt)"
+              continue
+            fi
+            grep -nE '^ {0,4}((public|private|protected|static|final|abstract|synchronized) )*(class|interface|enum) [A-Za-z0-9_]+|^ {4}((public|private|protected|static|final|abstract|synchronized) )+[^=;(]*\(' "$f" | cut -c1-150 || true
+          done > ../maps/_source_map.txt
+
+          # 2. All server request and object types
+          grep -nE '^ {4}public static (abstract )?class [A-Za-z0-9_]+' $SRC/org/telegram/tgnet/TLRPC.java | sed -E 's/ extends.*//; s/ *\{//' > ../maps/_tlrpc_classes.txt || true
+
+          # 3. Every resource file name (icons, layouts, xml)
+          find TMessagesProj/src/main/res -type f | sed 's|TMessagesProj/src/main/res/||' | sort > ../maps/_res_index.txt
+
+          # 4. Where important things happen (file:line for each keyword)
+          for kw in \
+            TL_account_updateStatus "updateStatus(" TL_messages_readHistory TL_channels_readHistory markDialogAsRead \
+            TL_account_updateNotifySettings showOrUpdateNotification setGlobalNotificationsEnabled \
+            isGlobalNotificationsEnabled getNotificationsSettings passcodeHash checkAutoLock BiometricPrompt \
+            getDownloadController canDownloadMedia "loadFile(" cancelLoadFile calculateSize clearCache StatsController \
+            TL_account_getAuthorizations TL_updateServiceNotification 777000 InputMessagesFilterDocument FILTER_DOCUMENT \
+            "getDialogs(" DialogCell switchToAccount MAX_ACCOUNT_COUNT "applyTheme(" ThemeAccent \
+            forwardMessages TL_messages_forwardMessages TL_messages_updateDialogFilter saveDraft schedule_date \
+            TL_messages_sendMessage isDialogMuted setTyping "sendTyping(" onlineStatus lastSeen ; do
+            echo "=================== $kw"
+            grep -rnF --include='*.java' --exclude=TLRPC.java -- "$kw" $SRC | cut -c1-220 | head -30 || true
+          done > ../maps/_keyword_hits.txt
+
+          ls -l ../maps
+          du -sh ../maps
+
+      - name: Pick the code files
+        working-directory: tg
+        run: |
+          mkdir -p ../code
+          J=TMessagesProj/src/main/java/org/telegram
+
+          copy() {
+            f="$1"
+            [ -f "$f" ] || { echo "MISSING: $f" >> ../code/_missing.txt; return 0; }
+            [ -f "../code/$f" ] && return 0
+            size=$(wc -c < "$f")
+            if [ "$size" -gt 6000000 ]; then
+              echo "TOO BIG: $f" >> ../code/_missing.txt
+              return 0
+            fi
+            mkdir -p "../code/$(dirname "$f")"
+            cp "$f" "../code/$f"
+          }
+
+          # exact files
+          for f in \
+            $J/ui/LaunchActivity.java \
+            $J/ui/ChatActivity.java \
+            $J/ui/ProfileActivity.java \
+            $J/ui/PhotoViewer.java \
+            $J/ui/NotificationsSettingsActivity.java \
+            $J/ui/NotificationsCustomSettingsActivity.java \
+            $J/ui/ProfileNotificationsActivity.java \
+            $J/ui/PasscodeActivity.java \
+            $J/ui/SessionsActivity.java \
+            $J/ui/CacheControlActivity.java \
+            $J/ui/DataUsage*.java \
+            $J/ui/FilteredSearchView.java \
+            $J/ui/MediaActivity.java \
+            $J/ui/ThemePreviewActivity.java \
+            $J/ui/ThemeSetUrlActivity.java \
+            $J/ui/Adapters/DialogsAdapter.java \
+            $J/ui/Adapters/DialogsSearchAdapter.java \
+            $J/ui/Cells/DialogCell.java \
+            $J/ui/Cells/DrawerProfileCell.java \
+            $J/ui/Components/PasscodeView.java \
+            $J/ui/Components/ChatActivityEnterView.java \
+            $J/ui/Components/SharedMediaLayout.java \
+            $J/ui/Components/ShareAlert.java \
+            $J/ui/Components/ForwardingPreviewView.java \
+            $J/ui/ActionBar/DrawerLayoutContainer.java \
+            $J/messenger/NotificationsSettingsFacade.java \
+            $J/messenger/PushListenerController.java \
+            $J/messenger/ApplicationLoader.java \
+            $J/messenger/AccountInstance.java \
+            $J/messenger/UserConfig.java \
+            $J/messenger/SharedConfig.java \
+            $J/messenger/DownloadController.java \
+            $J/messenger/FileLoader.java \
+            $J/messenger/FileLoadOperation.java \
+            $J/messenger/MediaDataController.java \
+            $J/messenger/MediaController.java \
+            $J/messenger/MessagesStorage.java \
+            $J/messenger/SendMessagesHelper.java \
+            $J/messenger/StatsController.java \
+            $J/messenger/NotificationCenter.java \
+            $J/tgnet/ConnectionsManager.java \
+            TMessagesProj/src/main/AndroidManifest.xml \
+            TMessagesProj/proguard-rules.pro ; do
+            copy "$f"
+          done
+
+          # files found by name pattern (names differ between versions)
+          pick() {
+            find TMessagesProj/src/main/java -iname "$1" -type f | sort | head -n "$2" | while read -r f; do copy "$f"; done
+          }
+          pick '*Download*.java' 12
+          pick '*Storage*Activity*.java' 4
+          pick '*Cache*Activity*.java' 4
+          pick '*Theme*Activity*.java' 8
+          pick '*Passcode*.java' 6
+          pick '*Notification*Settings*.java' 8
+          pick '*Bottom*Tab*.java' 6
+          pick '*TabBar*.java' 6
+          pick '*MainTab*.java' 6
+          pick '*Account*Switch*.java' 4
+          pick '*Account*Selector*.java' 4
+          pick '*Session*Activity*.java' 3
+
+          echo "Collected files:"; find ../code -type f | wc -l
+          du -sh ../code
+          [ -f ../code/_missing.txt ] && cat ../code/_missing.txt || true
+
+      - name: Upload maps
         uses: actions/upload-artifact@v4
         with:
-          name: source-files
-          path: collected
+          name: source-map
+          path: maps
+
+      - name: Upload code
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-code
+          path: code
