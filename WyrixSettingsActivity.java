@@ -1,7 +1,11 @@
 package org.telegram.ui;
 
+import android.app.TimePickerDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,10 +16,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.R;
+import org.telegram.messenger.WyrixQuiet;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -33,6 +40,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashSet;
 
 /** WYRIX TELECHAT's own settings page. Switches are stored in the "wyrix" preferences. */
@@ -51,6 +59,12 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int privacyHeaderRow;
     private int ghostTypingRow;
     private int ghostTypingInfoRow;
+    private int notifHeaderRow;
+    private int quietRow;
+    private int quietStartRow;
+    private int quietEndRow;
+    private int snoozeRow;
+    private int quietInfoRow;
     private int appearanceHeaderRow;
     private int themeRow;
     private int themeInfoRow;
@@ -58,6 +72,7 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int archiveRow;
     private int archiveInfoRow;
     private int aboutHeaderRow;
+    private int diagnosticsRow;
     private int channelRow;
     private int aboutInfoRow;
 
@@ -77,6 +92,12 @@ public class WyrixSettingsActivity extends BaseFragment {
         privacyHeaderRow = rowCount++;
         ghostTypingRow = rowCount++;
         ghostTypingInfoRow = rowCount++;
+        notifHeaderRow = rowCount++;
+        quietRow = rowCount++;
+        quietStartRow = rowCount++;
+        quietEndRow = rowCount++;
+        snoozeRow = rowCount++;
+        quietInfoRow = rowCount++;
         appearanceHeaderRow = rowCount++;
         themeRow = rowCount++;
         themeInfoRow = rowCount++;
@@ -84,6 +105,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         archiveRow = rowCount++;
         archiveInfoRow = rowCount++;
         aboutHeaderRow = rowCount++;
+        diagnosticsRow = rowCount++;
         channelRow = rowCount++;
         aboutInfoRow = rowCount++;
     }
@@ -124,6 +146,18 @@ public class WyrixSettingsActivity extends BaseFragment {
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(value);
                 }
+            } else if (position == quietRow) {
+                boolean on = !prefs().getBoolean(WyrixQuiet.KEY_ENABLED, false);
+                prefs().edit().putBoolean(WyrixQuiet.KEY_ENABLED, on).apply();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(on);
+                }
+            } else if (position == quietStartRow || position == quietEndRow) {
+                pickQuietTime(position);
+            } else if (position == snoozeRow) {
+                chooseSnooze();
+            } else if (position == diagnosticsRow) {
+                showDiagnostics();
             } else if (position == themeRow) {
                 toggleDarkBlueTheme();
             } else if (position == archiveRow) {
@@ -142,6 +176,87 @@ public class WyrixSettingsActivity extends BaseFragment {
         listView.setItemAnimator(itemAnimator);
 
         return fragmentView;
+    }
+
+    private void pickQuietTime(final int position) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final boolean isStart = position == quietStartRow;
+        int minutes = prefs().getInt(isStart ? WyrixQuiet.KEY_START : WyrixQuiet.KEY_END, isStart ? WyrixQuiet.DEFAULT_START : WyrixQuiet.DEFAULT_END);
+        TimePickerDialog dialog = new TimePickerDialog(getParentActivity(), (timeView, hourOfDay, minute) -> {
+            prefs().edit().putInt(isStart ? WyrixQuiet.KEY_START : WyrixQuiet.KEY_END, hourOfDay * 60 + minute).apply();
+            listAdapter.notifyItemChanged(position);
+        }, minutes / 60, minutes % 60, true);
+        showDialog(dialog);
+    }
+
+    private void chooseSnooze() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Snooze notifications");
+        builder.setItems(new CharSequence[]{"Off", "1 hour", "3 hours", "Until tomorrow 08:00"}, (d, which) -> {
+            int hours = which == 0 ? 0 : which == 1 ? 1 : which == 2 ? 3 : -1;
+            WyrixQuiet.setSnooze(hours);
+            listAdapter.notifyItemChanged(snoozeRow);
+        });
+        showDialog(builder.create());
+    }
+
+    private String connectionName(int state) {
+        switch (state) {
+            case ConnectionsManager.ConnectionStateConnected:
+                return "connected";
+            case ConnectionsManager.ConnectionStateConnecting:
+                return "connecting";
+            case ConnectionsManager.ConnectionStateWaitingForNetwork:
+                return "waiting for network";
+            case ConnectionsManager.ConnectionStateConnectingToProxy:
+                return "connecting to proxy";
+            case ConnectionsManager.ConnectionStateUpdating:
+                return "updating";
+            default:
+                return "unknown";
+        }
+    }
+
+    private String permissionState(String permission) {
+        if (getParentActivity() == null) {
+            return "unknown";
+        }
+        return getParentActivity().checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED ? "allowed" : "not allowed";
+    }
+
+    private void showDiagnostics() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("App version: ").append(BuildVars.BUILD_VERSION_STRING).append('\n');
+        sb.append("Package: ").append(ApplicationLoader.applicationContext.getPackageName()).append('\n');
+        sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        sb.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+        sb.append("CPU: ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown").append('\n');
+        sb.append("Connection: ").append(connectionName(ConnectionsManager.getInstance(currentAccount).getConnectionState())).append('\n');
+        sb.append("Notifications permission: ").append(Build.VERSION.SDK_INT >= 33 ? permissionState("android.permission.POST_NOTIFICATIONS") : "not needed").append('\n');
+        sb.append("Contacts permission: ").append(permissionState("android.permission.READ_CONTACTS")).append('\n');
+        sb.append("Quiet hours: ").append(prefs().getBoolean(WyrixQuiet.KEY_ENABLED, false) ? "on" : "off").append('\n');
+        sb.append("Snooze: ").append(WyrixQuiet.snoozeLabel()).append('\n');
+        sb.append("Hide typing: ").append(prefs().getBoolean(KEY_GHOST_TYPING, false) ? "on" : "off");
+        final String text = sb.toString();
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Diagnostics");
+        builder.setMessage(text);
+        builder.setPositiveButton("Copy", (d, w) -> {
+            ClipboardManager cm = (ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("WYRIX diagnostics", text));
+            }
+        });
+        builder.setNegativeButton("Close", null);
+        showDialog(builder.create());
     }
 
     private void toggleDarkBlueTheme() {
@@ -220,13 +335,27 @@ public class WyrixSettingsActivity extends BaseFragment {
                     textCell.setCanDisable(false);
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setIcon(0);
-                    textCell.setText(position == archiveRow ? "Archive muted channels" : "Join our official channel", false);
+                    if (position == quietStartRow) {
+                        textCell.setTextAndValue("Starts at", WyrixQuiet.formatMinutes(prefs().getInt(WyrixQuiet.KEY_START, WyrixQuiet.DEFAULT_START)), true);
+                    } else if (position == quietEndRow) {
+                        textCell.setTextAndValue("Ends at", WyrixQuiet.formatMinutes(prefs().getInt(WyrixQuiet.KEY_END, WyrixQuiet.DEFAULT_END)), true);
+                    } else if (position == snoozeRow) {
+                        textCell.setTextAndValue("Snooze notifications", WyrixQuiet.snoozeLabel(), true);
+                    } else if (position == diagnosticsRow) {
+                        textCell.setText("Diagnostics", true);
+                    } else if (position == archiveRow) {
+                        textCell.setText("Archive muted channels", false);
+                    } else {
+                        textCell.setText("Join our official channel", false);
+                    }
                     break;
                 }
                 case 2: {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == privacyHeaderRow) {
                         headerCell.setText("Ghost mode");
+                    } else if (position == notifHeaderRow) {
+                        headerCell.setText("Notifications");
                     } else if (position == appearanceHeaderRow) {
                         headerCell.setText("Appearance");
                     } else if (position == toolsHeaderRow) {
@@ -240,6 +369,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextCheckCell checkCell = (TextCheckCell) holder.itemView;
                     if (position == ghostTypingRow) {
                         checkCell.setTextAndCheck("Hide typing status", prefs().getBoolean(KEY_GHOST_TYPING, false), false);
+                    } else if (position == quietRow) {
+                        checkCell.setTextAndCheck("Quiet Hours", prefs().getBoolean(WyrixQuiet.KEY_ENABLED, false), true);
                     } else if (position == themeRow) {
                         checkCell.setTextAndCheck("Dark blue theme", Theme.isCurrentThemeDark(), false);
                     }
@@ -249,6 +380,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == ghostTypingInfoRow) {
                         cell.setText("People won't see \"typing...\" while you write to them.");
+                    } else if (position == quietInfoRow) {
+                        cell.setText("During Quiet Hours or Snooze, messages still arrive but notifications make no sound or vibration.");
                     } else if (position == themeInfoRow) {
                         cell.setText("Uses Telegram's dark blue theme, which matches the WYRIX logo. Turn it off to go back to the light theme.");
                     } else if (position == archiveInfoRow) {
@@ -264,7 +397,8 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == ghostTypingRow || position == themeRow || position == archiveRow || position == channelRow;
+            return position == ghostTypingRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
+                    || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
         @Override
@@ -294,11 +428,11 @@ public class WyrixSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == privacyHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
+            if (position == privacyHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
                 return 2;
-            } else if (position == ghostTypingRow || position == themeRow) {
+            } else if (position == ghostTypingRow || position == quietRow || position == themeRow) {
                 return 3;
-            } else if (position == ghostTypingInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
+            } else if (position == ghostTypingInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
                 return 4;
             } else {
                 return 1;
