@@ -6,21 +6,26 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.WyrixQuiet;
+import org.telegram.messenger.WyrixTranslator;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -56,6 +61,10 @@ public class WyrixSettingsActivity extends BaseFragment {
     private LinearLayoutManager layoutManager;
 
     private int rowCount;
+    private int translateHeaderRow;
+    private int translateRow;
+    private int translateInfoRow;
+    private int translateProviderRow;
     private int privacyHeaderRow;
     private int ghostTypingRow;
     private int ghostTypingInfoRow;
@@ -93,6 +102,10 @@ public class WyrixSettingsActivity extends BaseFragment {
 
     private void updateRows() {
         rowCount = 0;
+        translateHeaderRow = rowCount++;
+        translateRow = rowCount++;
+        translateProviderRow = rowCount++;
+        translateInfoRow = rowCount++;
         privacyHeaderRow = rowCount++;
         ghostTypingRow = rowCount++;
         ghostTypingInfoRow = rowCount++;
@@ -148,7 +161,11 @@ public class WyrixSettingsActivity extends BaseFragment {
         listView.setAdapter(listAdapter);
         listView.setSectionsDrawBackground(true);
         listView.setOnItemClickListener((view, position, x, y) -> {
-            if (position == ghostTypingRow) {
+            if (position == translateRow) {
+                toggleAutoTranslate(view);
+            } else if (position == translateProviderRow) {
+                chooseProvider();
+            } else if (position == ghostTypingRow) {
                 boolean value = !prefs().getBoolean(KEY_GHOST_TYPING, false);
                 prefs().edit().putBoolean(KEY_GHOST_TYPING, value).apply();
                 if (view instanceof TextCheckCell) {
@@ -192,6 +209,92 @@ public class WyrixSettingsActivity extends BaseFragment {
         listView.setItemAnimator(itemAnimator);
 
         return fragmentView;
+    }
+
+    private void toggleAutoTranslate(View view) {
+        if (prefs().getBoolean("auto_translate", false)) {
+            setAutoTranslate(view, false);
+            return;
+        }
+        if (getParentActivity() == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Auto-translate chats");
+        builder.setMessage("To translate, the text of messages in foreign-language chats is sent to " + WyrixTranslator.NAMES[WyrixTranslator.provider()] + ". Secret chats are never sent. Turn on?");
+        builder.setPositiveButton("Turn on", (d, w) -> setAutoTranslate(view, true));
+        builder.setNegativeButton("Cancel", null);
+        showDialog(builder.create());
+    }
+
+    private void setAutoTranslate(View view, boolean on) {
+        prefs().edit().putBoolean("auto_translate", on).apply();
+        if (view instanceof TextCheckCell) {
+            ((TextCheckCell) view).setChecked(on);
+        }
+    }
+
+    private void chooseProvider() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Translation service");
+        builder.setItems(WyrixTranslator.NAMES, (d, which) -> {
+            if (!WyrixTranslator.needsSetup(which)) {
+                useProvider(which);
+            } else {
+                editProvider(which);
+            }
+        });
+        showDialog(builder.create());
+    }
+
+    private void editProvider(int provider) {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), 0);
+        final boolean ownServer = provider == WyrixTranslator.LIBRE || provider == WyrixTranslator.LINGVA;
+        final EditText url = ownServer ? addField(layout, provider, "url", "Server address (https://...)") : null;
+        final EditText key = provider == WyrixTranslator.LINGVA ? null : addField(layout, provider, "key", provider == WyrixTranslator.LIBRE ? "API key (if the server needs one)" : "API key");
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(WyrixTranslator.NAMES[provider]);
+        builder.setMessage("Messages you translate will be sent to this service.");
+        builder.setView(layout);
+        builder.setPositiveButton("Save", (d, w) -> {
+            if (url != null) {
+                WyrixTranslator.set(provider, "url", url.getText().toString());
+            }
+            if (key != null) {
+                WyrixTranslator.set(provider, "key", key.getText().toString());
+            }
+            useProvider(provider);
+        });
+        builder.setNegativeButton("Cancel", null);
+        showDialog(builder.create());
+    }
+
+    private EditText addField(LinearLayout layout, int provider, String field, String hint) {
+        EditText edit = new EditText(layout.getContext());
+        edit.setHint(hint);
+        edit.setText(WyrixTranslator.get(provider, field));
+        edit.setSingleLine(true);
+        edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | (field.equals("key") ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+        edit.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        edit.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText4));
+        layout.addView(edit, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return edit;
+    }
+
+    private void useProvider(int provider) {
+        WyrixTranslator.setProvider(provider);
+        listAdapter.notifyItemChanged(translateProviderRow);
     }
 
     private void createFoldersNow() {
@@ -366,7 +469,9 @@ public class WyrixSettingsActivity extends BaseFragment {
                     textCell.setCanDisable(false);
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setIcon(0);
-                    if (position == quietStartRow) {
+                    if (position == translateProviderRow) {
+                        textCell.setTextAndValue("Translation service", WyrixTranslator.NAMES[WyrixTranslator.provider()], false);
+                    } else if (position == quietStartRow) {
                         textCell.setTextAndValue("Starts at", WyrixQuiet.formatMinutes(prefs().getInt(WyrixQuiet.KEY_START, WyrixQuiet.DEFAULT_START)), true);
                     } else if (position == quietEndRow) {
                         textCell.setTextAndValue("Ends at", WyrixQuiet.formatMinutes(prefs().getInt(WyrixQuiet.KEY_END, WyrixQuiet.DEFAULT_END)), true);
@@ -385,7 +490,9 @@ public class WyrixSettingsActivity extends BaseFragment {
                 }
                 case 2: {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
-                    if (position == privacyHeaderRow) {
+                    if (position == translateHeaderRow) {
+                        headerCell.setText("Translation");
+                    } else if (position == privacyHeaderRow) {
                         headerCell.setText("Ghost mode");
                     } else if (position == foldersHeaderRow) {
                         headerCell.setText("Folders");
@@ -402,7 +509,9 @@ public class WyrixSettingsActivity extends BaseFragment {
                 }
                 case 3: {
                     TextCheckCell checkCell = (TextCheckCell) holder.itemView;
-                    if (position == ghostTypingRow) {
+                    if (position == translateRow) {
+                        checkCell.setTextAndCheck("Auto-translate chats", prefs().getBoolean("auto_translate", false), true);
+                    } else if (position == ghostTypingRow) {
                         checkCell.setTextAndCheck("Hide typing status", prefs().getBoolean(KEY_GHOST_TYPING, false), false);
                     } else if (position == autoFoldersRow) {
                         checkCell.setTextAndCheck("Create default folders automatically", prefs().getBoolean("auto_folders", true), true);
@@ -415,7 +524,9 @@ public class WyrixSettingsActivity extends BaseFragment {
                 }
                 case 4: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == ghostTypingInfoRow) {
+                    if (position == translateInfoRow) {
+                        cell.setText("Translates incoming messages in foreign-language chats. Tap the bar at the top of a chat to switch back to the original.");
+                    } else if (position == ghostTypingInfoRow) {
                         cell.setText("People won't see \"typing...\" while you write to them.");
                     } else if (position == foldersInfoRow) {
                         cell.setText("On first use, if you have no folders, Groups, Channels and Bots folders are created once. They sync to your other Telegram apps.");
@@ -436,7 +547,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
+            return position == translateProviderRow || position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
                     || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
@@ -467,11 +578,11 @@ public class WyrixSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == privacyHeaderRow || position == foldersHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
+            if (position == translateHeaderRow || position == privacyHeaderRow || position == foldersHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
                 return 2;
-            } else if (position == ghostTypingRow || position == autoFoldersRow || position == quietRow || position == themeRow) {
+            } else if (position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == quietRow || position == themeRow) {
                 return 3;
-            } else if (position == ghostTypingInfoRow || position == foldersInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
+            } else if (position == translateInfoRow || position == ghostTypingInfoRow || position == foldersInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
                 return 4;
             } else {
                 return 1;
