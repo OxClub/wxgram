@@ -21,10 +21,13 @@ jobs:
 
       - name: Clone official Telegram source (with submodules)
         run: |
-          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DrKLO/Telegram.git tg || {
-            rm -rf tg
-            git clone --recurse-submodules https://github.com/DrKLO/Telegram.git tg
-          }
+          # pinned so an upstream update cannot break the patches; bump on purpose
+          TG_COMMIT=4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7
+          git init -q tg
+          git -C tg remote add origin https://github.com/DrKLO/Telegram.git
+          git -C tg fetch -q --depth 1 origin "$TG_COMMIT"
+          git -C tg checkout -q FETCH_HEAD
+          git -C tg submodule update --init --recursive --depth 1
           ls tg/TMessagesProj_Modules/media | head
 
       - name: Set up Java
@@ -52,6 +55,7 @@ jobs:
           python3 ../apply_autofolders.py
           python3 ../apply_quiet.py
           python3 ../apply_intro.py
+          python3 ../apply_translate.py
 
       - name: Force app label in manifests
         working-directory: tg
