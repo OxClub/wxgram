@@ -164,3 +164,16 @@ edit("ui/Components/TranslateButton.java", [
     ("menuView.setImageResource(UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation ?",
      "menuView.setImageResource(UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation || MessagesController.getInstance(currentAccount).getTranslateController().wyrixClientTranslate(dialogId) ?", 1),
 ])
+
+# the translator library and OkHttp require compileSdk 37 (Nekogram uses 37 too).
+# targetSdk and minSdk stay as they are. Gradle downloads the missing SDK platform itself.
+for module in ("TMessagesProj", "TMessagesProj_App"):
+    f = ROOT / module / "build.gradle"
+    t = f.read_text(encoding="utf-8")
+    if "compileSdk 37" in t:
+        print(f"skip (already applied): {module} compileSdk")
+        continue
+    if t.count("compileSdk 36") != 1:
+        sys.exit(f"ERROR: 'compileSdk 36' not found once in {module}/build.gradle")
+    f.write_text(t.replace("compileSdk 36", "compileSdk 37"), encoding="utf-8")
+    print(f"patched: {module} compileSdk 37")
