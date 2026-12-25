@@ -43,7 +43,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashSet;
 
-/** WYRIX TELECHAT's own settings page. Switches are stored in the "wyrix" preferences. */
+/** WXGRAM's own settings page. Switches are stored in the "wyrix" preferences. */
 public class WyrixSettingsActivity extends BaseFragment {
 
     public static final String PREFS = "wyrix";
@@ -68,6 +68,10 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int appearanceHeaderRow;
     private int themeRow;
     private int themeInfoRow;
+    private int foldersHeaderRow;
+    private int autoFoldersRow;
+    private int createFoldersRow;
+    private int foldersInfoRow;
     private int toolsHeaderRow;
     private int archiveRow;
     private int archiveInfoRow;
@@ -101,6 +105,10 @@ public class WyrixSettingsActivity extends BaseFragment {
         appearanceHeaderRow = rowCount++;
         themeRow = rowCount++;
         themeInfoRow = rowCount++;
+        foldersHeaderRow = rowCount++;
+        autoFoldersRow = rowCount++;
+        createFoldersRow = rowCount++;
+        foldersInfoRow = rowCount++;
         toolsHeaderRow = rowCount++;
         archiveRow = rowCount++;
         archiveInfoRow = rowCount++;
@@ -114,7 +122,7 @@ public class WyrixSettingsActivity extends BaseFragment {
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        simpleActionBar.setTitle("WYRIX Settings");
+        simpleActionBar.setTitle("WXGRAM Settings");
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -146,6 +154,14 @@ public class WyrixSettingsActivity extends BaseFragment {
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(value);
                 }
+            } else if (position == autoFoldersRow) {
+                boolean autoOn = !prefs().getBoolean("auto_folders", true);
+                prefs().edit().putBoolean("auto_folders", autoOn).apply();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(autoOn);
+                }
+            } else if (position == createFoldersRow) {
+                createFoldersNow();
             } else if (position == quietRow) {
                 boolean on = !prefs().getBoolean(WyrixQuiet.KEY_ENABLED, false);
                 prefs().edit().putBoolean(WyrixQuiet.KEY_ENABLED, on).apply();
@@ -176,6 +192,21 @@ public class WyrixSettingsActivity extends BaseFragment {
         listView.setItemAnimator(itemAnimator);
 
         return fragmentView;
+    }
+
+    private void createFoldersNow() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Create folders");
+        builder.setMessage("Create Groups, Channels and Bots folders now? Folders also appear in your other Telegram apps.");
+        builder.setPositiveButton("Create", (d, w) -> {
+            WyrixFolders.createDefaults(WyrixSettingsActivity.this);
+            android.widget.Toast.makeText(getParentActivity(), "Folders created", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        builder.setNegativeButton("Cancel", null);
+        showDialog(builder.create());
     }
 
     private void pickQuietTime(final int position) {
@@ -252,7 +283,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         builder.setPositiveButton("Copy", (d, w) -> {
             ClipboardManager cm = (ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("WYRIX diagnostics", text));
+                cm.setPrimaryClip(ClipData.newPlainText("WXGRAM diagnostics", text));
             }
         });
         builder.setNegativeButton("Close", null);
@@ -341,6 +372,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                         textCell.setTextAndValue("Ends at", WyrixQuiet.formatMinutes(prefs().getInt(WyrixQuiet.KEY_END, WyrixQuiet.DEFAULT_END)), true);
                     } else if (position == snoozeRow) {
                         textCell.setTextAndValue("Snooze notifications", WyrixQuiet.snoozeLabel(), true);
+                    } else if (position == createFoldersRow) {
+                        textCell.setText("Create default folders now", false);
                     } else if (position == diagnosticsRow) {
                         textCell.setText("Diagnostics", true);
                     } else if (position == archiveRow) {
@@ -354,6 +387,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == privacyHeaderRow) {
                         headerCell.setText("Ghost mode");
+                    } else if (position == foldersHeaderRow) {
+                        headerCell.setText("Folders");
                     } else if (position == notifHeaderRow) {
                         headerCell.setText("Notifications");
                     } else if (position == appearanceHeaderRow) {
@@ -369,6 +404,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextCheckCell checkCell = (TextCheckCell) holder.itemView;
                     if (position == ghostTypingRow) {
                         checkCell.setTextAndCheck("Hide typing status", prefs().getBoolean(KEY_GHOST_TYPING, false), false);
+                    } else if (position == autoFoldersRow) {
+                        checkCell.setTextAndCheck("Create default folders automatically", prefs().getBoolean("auto_folders", true), true);
                     } else if (position == quietRow) {
                         checkCell.setTextAndCheck("Quiet Hours", prefs().getBoolean(WyrixQuiet.KEY_ENABLED, false), true);
                     } else if (position == themeRow) {
@@ -380,14 +417,16 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == ghostTypingInfoRow) {
                         cell.setText("People won't see \"typing...\" while you write to them.");
+                    } else if (position == foldersInfoRow) {
+                        cell.setText("On first use, if you have no folders, Groups, Channels and Bots folders are created once. They sync to your other Telegram apps.");
                     } else if (position == quietInfoRow) {
                         cell.setText("During Quiet Hours or Snooze, messages still arrive but notifications make no sound or vibration.");
                     } else if (position == themeInfoRow) {
-                        cell.setText("Uses Telegram's dark blue theme, which matches the WYRIX logo. Turn it off to go back to the light theme.");
+                        cell.setText("Uses Telegram's dark blue theme, which matches the WXGRAM logo. Turn it off to go back to the light theme.");
                     } else if (position == archiveInfoRow) {
                         cell.setText("Moves muted channels that are not pinned into your Archive. You can unarchive them any time.");
                     } else if (position == aboutInfoRow) {
-                        cell.setText("WYRIX TELECHAT is an unofficial client for the Telegram network.");
+                        cell.setText("WXGRAM is an unofficial client for the Telegram network.");
                     }
                     break;
                 }
@@ -397,7 +436,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == ghostTypingRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
+            return position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
                     || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
@@ -428,11 +467,11 @@ public class WyrixSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == privacyHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
+            if (position == privacyHeaderRow || position == foldersHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
                 return 2;
-            } else if (position == ghostTypingRow || position == quietRow || position == themeRow) {
+            } else if (position == ghostTypingRow || position == autoFoldersRow || position == quietRow || position == themeRow) {
                 return 3;
-            } else if (position == ghostTypingInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
+            } else if (position == ghostTypingInfoRow || position == foldersInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
                 return 4;
             } else {
                 return 1;
