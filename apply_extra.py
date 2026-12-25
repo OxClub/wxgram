@@ -32,14 +32,14 @@ else:
         return wyrixBrand(getStringV2Raw(key, stringRes, fallback));
     }
 
-    private static final java.util.regex.Pattern WYRIX_TELEGRAM = java.util.regex.Pattern.compile("(?<![\\w/.@-])Telegram(?!\\s+(?:Premium|Ads?|Passport|Stars?|Business|Support|FAQ|Desktop|Web|Wallet|Gifts?)\\b)(?!\\w)");
-    private static final java.util.regex.Pattern WYRIX_LINK = java.util.regex.Pattern.compile("https?://|t\\.me|telegram\\.(org|me)", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern WXGRAM_TELEGRAM = java.util.regex.Pattern.compile("(?<![\\w/.@-])Telegram(?!\\s+(?:Premium|Ads?|Passport|Stars?|Business|Support|FAQ|Desktop|Web|Wallet|Gifts?)\\b)(?!\\w)");
+    private static final java.util.regex.Pattern WXGRAM_LINK = java.util.regex.Pattern.compile("https?://|t\\.me|telegram\\.(org|me)", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     private static String wyrixBrand(String value) {
-        if (value == null || value.indexOf("Telegram") < 0 || WYRIX_LINK.matcher(value).find()) {
+        if (value == null || value.indexOf("Telegram") < 0 || WXGRAM_LINK.matcher(value).find()) {
             return value;
         }
-        return WYRIX_TELEGRAM.matcher(value).replaceAll("WYRIX TELECHAT");
+        return WXGRAM_TELEGRAM.matcher(value).replaceAll("WXGRAM");
     }
 
     @Nullable
@@ -58,8 +58,8 @@ if "wyrixFolderOfferShowing" in d:
 elif "wyrixOfferDefaultFolders" not in d:
     print("note: folders patch (apply_folders.py) is not in DialogsActivity.java, skipping part B")
 else:
-    d = replace_once(d, "    // ---- WYRIX folders ----\n",
-                     "    // ---- WYRIX folders ----\n    private boolean wyrixFolderOfferShowing;\n\n", "flag field")
+    d = replace_once(d, "    // ---- WXGRAM folders ----\n",
+                     "    // ---- WXGRAM folders ----\n    private boolean wyrixFolderOfferShowing;\n\n", "flag field")
     d = replace_once(d,
         "            prefs.edit().putBoolean(key, true).apply();\n            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());\n",
         "            if (wyrixFolderOfferShowing) {\n                return;\n            }\n            wyrixFolderOfferShowing = true;\n            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());\n",

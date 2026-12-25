@@ -19,7 +19,7 @@ def replace_once(text, old, new, label):
 src = replace_once(
     src,
     "ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);",
-    "// WYRIX: show the app name as text instead of Telegram's logo image",
+    "// WXGRAM: show the app name as text instead of Telegram's logo image",
     "header text")
 
 src = replace_once(
@@ -33,7 +33,7 @@ src = replace_once(
     "                                    filterTabsView.selectTabWithId(viewPages[0].selectedType, 1.0f);\n                                    wyrixUpdateHeaderTitle(viewPages[0].selectedType);\n",
     "swipe end")
 
-methods = '''    // ---- WYRIX folders ----
+methods = '''    // ---- WXGRAM folders ----
     private void wyrixUpdateHeaderTitle(int tabId) {
         try {
             if (actionBar == null || viewPages == null || onlySelect || folderId != 0 || communityId != 0 || searchIsShowed) {
@@ -99,7 +99,7 @@ methods = '''    // ---- WYRIX folders ----
             }
         });
     }
-    // ---- end WYRIX folders ----
+    // ---- end WXGRAM folders ----
 
 '''
 sig = "    private void updateFilterTabs(boolean force, boolean animated) {\n"

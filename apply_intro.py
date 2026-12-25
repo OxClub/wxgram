@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run from the Telegram source root (after apply_folders.py): python3 ../apply_intro.py
-Welcome screen: shows the WYRIX title as text and the WYRIX logo instead of Telegram's logo."""
+Welcome screen: shows the WXGRAM title as text and the WXGRAM logo instead of Telegram's logo."""
 import sys, pathlib
 
 ROOT = pathlib.Path(".")
@@ -21,7 +21,7 @@ def replace_once(text, old, new, label):
 src = replace_once(
     src,
     "ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);",
-    "// WYRIX: plain-text title instead of Telegram's wordmark image",
+    "// WXGRAM: plain-text title instead of Telegram's wordmark image",
     "title")
 
 # 2. our logo on page 1, cross-faded with the animation when swiping

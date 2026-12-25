@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run from the Telegram source root: python3 ../apply_settings.py
 Also replaces the Telegram logo on the Android 12+ launch splash screen.
-Adds a 'WYRIX Settings' page (file WyrixSettingsActivity.java next to this script) to the
+Adds a 'WXGRAM Settings' page (file WyrixSettingsActivity.java next to this script) to the
 Settings screen, plus the first working option: Ghost mode / hide typing status."""
 import sys, pathlib
 
@@ -35,7 +35,7 @@ if "WyrixSettingsActivity" in s:
 else:
     row_anchor = "        items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));\n"
     s = replace_once(s, row_anchor, row_anchor +
-        '        items.add(SettingCell.Factory.of(40, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_power, "WYRIX Settings", "Extra options and features"));\n',
+        '        items.add(SettingCell.Factory.of(40, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_power, "WXGRAM Settings", "Extra options and features"));\n',
         "settings row")
     click_anchor = "            case 10:\n                presentSettingFragment(new LanguageSelectActivity());\n                break;\n"
     s = replace_once(s, click_anchor, click_anchor +

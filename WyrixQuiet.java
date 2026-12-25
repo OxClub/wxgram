@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 import java.util.Calendar;
 import java.util.Locale;
 
-/** Quiet Hours and Snooze for WYRIX. While quiet, notifications still arrive but make no sound. */
+/** Quiet Hours and Snooze for WXGRAM. While quiet, notifications still arrive but make no sound. */
 public class WyrixQuiet {
 
     public static final String PREFS = "wyrix";

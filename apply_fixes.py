@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run from the Telegram source root, after apply_settings.py: python3 ../apply_fixes.py
-1. WYRIX Settings page: fixes the crash when it opens (missing useSimpleActionBar).
+1. WXGRAM Settings page: fixes the crash when it opens (missing useSimpleActionBar).
 2. Folders question: waits until permission dialogs are finished, then asks.
 3. Launch splash: dark background that matches your logo."""
 import sys, pathlib
@@ -84,7 +84,7 @@ else:
 '''
     d = d[:i] + new_method + d[j:]
     if "private boolean wyrixFolderOfferShowing;" not in d:
-        d = replace_once(d, "    // ---- WYRIX folders ----\n", "    // ---- WYRIX folders ----\n    private boolean wyrixFolderOfferShowing;\n\n", "flag field")
+        d = replace_once(d, "    // ---- WXGRAM folders ----\n", "    // ---- WXGRAM folders ----\n    private boolean wyrixFolderOfferShowing;\n\n", "flag field")
     if "this::wyrixOfferDefaultFolders, 2500" not in d:
         d = replace_once(d, "    @Override\n    public void onResume() {\n        super.onResume();\n",
                          "    @Override\n    public void onResume() {\n        super.onResume();\n        AndroidUtilities.runOnUIThread(this::wyrixOfferDefaultFolders, 2500);\n", "onResume")

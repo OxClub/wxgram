@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Run from the root of your Telegram repo: python3 apply_wyrix.py
-Rebrands to WYRIX TELECHAT and adds a one-time 'join our channel' prompt."""
+Rebrands to WXGRAM and adds a one-time 'join our channel' prompt."""
 import sys, pathlib
 
 ROOT = pathlib.Path(".")
 CHANNEL = "https://t.me/digital_booklibrary"
-BRAND = "WYRIX TELECHAT"
+BRAND = "WXGRAM"
 
 def find(name, must_contain=None):
     hits = [p for p in ROOT.rglob(name) if "/build/" not in str(p)]

@@ -1,4 +1,4 @@
-name: Build WYRIX TELECHAT
+name: Build WXGRAM
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
-      - name: Apply WYRIX changes
+      - name: Apply WXGRAM changes
         working-directory: tg
         run: |
           python3 ../apply_wyrix.py
@@ -49,6 +49,7 @@ jobs:
           python3 ../apply_extra.py
           python3 ../apply_settings.py
           python3 ../apply_fixes.py
+          python3 ../apply_autofolders.py
           python3 ../apply_quiet.py
           python3 ../apply_intro.py
 
@@ -56,7 +57,7 @@ jobs:
         working-directory: tg
         run: |
           for f in TMessagesProj/config/debug/AndroidManifest*.xml TMessagesProj/config/release/AndroidManifest*.xml; do
-            [ -f "$f" ] && sed -i -E 's#android:label="(@string/AppName(Beta)?|Telegram[^"]*)"#android:label="WYRIX TELECHAT"#' "$f"
+            [ -f "$f" ] && sed -i -E 's#android:label="(@string/AppName(Beta)?|Telegram[^"]*)"#android:label="WXGRAM"#' "$f"
           done
           echo "Manifest label check:"
           grep -n 'android:label' TMessagesProj/config/debug/AndroidManifest*.xml TMessagesProj/config/release/AndroidManifest*.xml
