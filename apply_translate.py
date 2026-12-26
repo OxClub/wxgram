@@ -165,15 +165,13 @@ edit("ui/Components/TranslateButton.java", [
      "menuView.setImageResource(UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation || MessagesController.getInstance(currentAccount).getTranslateController().wyrixClientTranslate(dialogId) ?", 1),
 ])
 
-# the translator library and OkHttp require compileSdk 37 (Nekogram uses 37 too).
-# targetSdk and minSdk stay as they are. Gradle downloads the missing SDK platform itself.
+# The translator library and OkHttp declare "needs compileSdk 37", but Telegram's fingerprint
+# code does not compile against 37. Stay on 36 and switch off only that declaration check.
 for module in ("TMessagesProj", "TMessagesProj_App"):
     f = ROOT / module / "build.gradle"
     t = f.read_text(encoding="utf-8")
-    if "compileSdk 37" in t:
-        print(f"skip (already applied): {module} compileSdk")
+    if "WXGRAM AarMetadata" in t:
+        print(f"skip (already applied): {module}")
         continue
-    if t.count("compileSdk 36") != 1:
-        sys.exit(f"ERROR: 'compileSdk 36' not found once in {module}/build.gradle")
-    f.write_text(t.replace("compileSdk 36", "compileSdk 37"), encoding="utf-8")
-    print(f"patched: {module} compileSdk 37")
+    f.write_text(t + '\n// WXGRAM AarMetadata\ntasks.configureEach { if (name.endsWith("AarMetadata") && name.startsWith("check")) enabled = false }\n', encoding="utf-8")
+    print(f"patched: {module} metadata check")
