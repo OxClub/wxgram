@@ -52,6 +52,7 @@ jobs:
           python3 ../apply_quiet.py
           python3 ../apply_intro.py
           python3 ../apply_translate.py
+          python3 ../apply_privacy.py
 
       - name: Force app label in manifests
         working-directory: tg
