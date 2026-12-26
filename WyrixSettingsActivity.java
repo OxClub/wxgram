@@ -65,6 +65,7 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int translateRow;
     private int translateInfoRow;
     private int translateProviderRow;
+    private int hiddenChatsRow;
     private int privacyHeaderRow;
     private int ghostTypingRow;
     private int ghostTypingInfoRow;
@@ -105,6 +106,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         translateHeaderRow = rowCount++;
         translateRow = rowCount++;
         translateProviderRow = rowCount++;
+        hiddenChatsRow = rowCount++;
         translateInfoRow = rowCount++;
         privacyHeaderRow = rowCount++;
         ghostTypingRow = rowCount++;
@@ -163,6 +165,8 @@ public class WyrixSettingsActivity extends BaseFragment {
         listView.setOnItemClickListener((view, position, x, y) -> {
             if (position == translateRow) {
                 toggleAutoTranslate(view);
+            } else if (position == hiddenChatsRow) {
+                WyrixChatTools.showHidden(this);
             } else if (position == translateProviderRow) {
                 chooseProvider();
             } else if (position == ghostTypingRow) {
@@ -469,7 +473,9 @@ public class WyrixSettingsActivity extends BaseFragment {
                     textCell.setCanDisable(false);
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setIcon(0);
-                    if (position == translateProviderRow) {
+                    if (position == hiddenChatsRow) {
+                        textCell.setText("Show hidden chats", false);
+                    } else if (position == translateProviderRow) {
                         textCell.setTextAndValue("Translation service", WyrixTranslator.NAMES[WyrixTranslator.provider()], false);
                     } else if (position == quietStartRow) {
                         textCell.setTextAndValue("Starts at", WyrixQuiet.formatMinutes(prefs().getInt(WyrixQuiet.KEY_START, WyrixQuiet.DEFAULT_START)), true);
@@ -547,7 +553,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == translateProviderRow || position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
+            return position == hiddenChatsRow || position == translateProviderRow || position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
                     || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
