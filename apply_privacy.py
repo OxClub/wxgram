@@ -118,7 +118,7 @@ edit("ui/Adapters/DialogsSearchAdapter.java", [
         return id != 0 && {M}.concealed(currentAccount, id);
     }}
 
-    private java.util.ArrayList<TLRPC.TL_topPeer> wyrixHints() {{
+    private static java.util.ArrayList<TLRPC.TL_topPeer> wyrixHints(int currentAccount) {{
         java.util.ArrayList<TLRPC.TL_topPeer> list = new java.util.ArrayList<>(MediaDataController.getInstance(currentAccount).hints);
         list.removeIf(peer -> {M}.concealed(currentAccount, MessageObject.getPeerId(peer.peer)));
         return list;
@@ -130,11 +130,11 @@ edit("ui/Adapters/DialogsSearchAdapter.java", [
         }}
 '''),
     ("            TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);\n",
-     "            TLRPC.TL_topPeer peer = wyrixHints().get(position);\n"),
+     "            TLRPC.TL_topPeer peer = wyrixHints(currentAccount).get(position);\n"),
     ("            return MediaDataController.getInstance(currentAccount).hints.size();\n",
-     "            return wyrixHints().size();\n"),
+     "            return wyrixHints(currentAccount).size();\n"),
     ("        return !searchWas && !MediaDataController.getInstance(currentAccount).hints.isEmpty() && ",
-     "        return !searchWas && !wyrixHints().isEmpty() && "),
+     "        return !searchWas && !wyrixHints(currentAccount).isEmpty() && "),
     ("                            searchResultMessages.add(msg);\n",
      f"                            if ({M}.concealed(currentAccount, MessageObject.getDialogId(message))) {{\n"
      "                                continue;\n                            }\n"
