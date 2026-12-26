@@ -1,10 +1,6 @@
 name: Build WXGRAM
 
 on:
-  push:
-    paths-ignore:
-      - '**.md'
-      - '.github/workflows/collect.yml'
   workflow_dispatch:
 
 concurrency:
