@@ -4,14 +4,21 @@ import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.FragmentActivity;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.WyrixLock;
 import org.telegram.messenger.WyrixTranslator;
 import org.telegram.tgnet.TLRPC;
@@ -19,8 +26,10 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ChatActivityEnterView;
+import org.telegram.ui.Components.LayoutHelper;
 
-/** WXGRAM chat menu: translate the message you typed, and lock or hide a chat. */
+
+/** WXGRAM chat menu: translate the message you typed, and lock or hide a chat, secret space. */
 public class WyrixChatTools {
 
     public static final int MENU_TRANSLATE_DRAFT = 9901;
@@ -93,7 +102,8 @@ public class WyrixChatTools {
                         toast(locked ? "Lock removed" : "Chat locked");
                     } else {
                         WyrixLock.setHidden(account, dialogId, !hidden);
-                        toast(hidden ? "Chat is visible again" : "Hidden. See it again from WXGRAM Settings > Show hidden chats.");
+                        toast(hidden ? "Chat is visible again" : WyrixLock.hasPin() ? "Hidden. To open it, type your secret PIN in chat search."
+                                : "Hidden. See it again from WXGRAM Settings > Show hidden chats.");
                     }
                     WyrixLock.unlocked.add(account + "_" + dialogId);
                     chat.getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
@@ -102,11 +112,86 @@ public class WyrixChatTools {
     }
 
     public static void showHidden(BaseFragment fragment) {
+        if (WyrixLock.hasPin()) {
+            toast("Type your secret PIN in the chat search box.");
+            return;
+        }
         authenticate(fragment, () -> {
             WyrixLock.revealed = true;
             fragment.getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             toast("Hidden chats are shown until you leave the app.");
         }, null);
+    }
+
+    /** Set or change the PIN that opens the secret space. */
+    public static void setupPin(BaseFragment fragment) {
+        authenticate(fragment, () -> {
+            if (WyrixLock.hasPin()) {
+                askPin(fragment, "Enter current PIN", old -> {
+                    if (!WyrixLock.isPin(old)) {
+                        toast("Wrong PIN.");
+                        return;
+                    }
+                    askNewPin(fragment);
+                });
+            } else {
+                askNewPin(fragment);
+            }
+        }, null);
+    }
+
+    private static void askNewPin(BaseFragment fragment) {
+        askPin(fragment, "New PIN (4 to 8 digits)", first -> {
+            if (first.length() < 4) {
+                toast("Use at least 4 digits.");
+                return;
+            }
+            askPin(fragment, "Enter the new PIN again", second -> {
+                if (!first.equals(second)) {
+                    toast("The PINs do not match.");
+                    return;
+                }
+                WyrixLock.setPin(first);
+                WyrixLock.setSpace(false);
+                toast("Done. Type this PIN in chat search to open your secret space. There is no PIN reset, so remember it.");
+            });
+        });
+    }
+
+    private static void askPin(BaseFragment fragment, String title, Utilities.Callback<String> done) {
+        Activity activity = fragment.getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        EditText input = new EditText(activity);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        FrameLayout frame = new FrameLayout(activity);
+        frame.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 0, 24, 0));
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        builder.setTitle(title);
+        builder.setView(frame);
+        builder.setPositiveButton("OK", (d, which) -> {
+            final String pin = input.getText().toString();
+            AndroidUtilities.runOnUIThread(() -> done.run(pin), 250);
+        });
+        builder.setNegativeButton("Cancel", null);
+        fragment.showDialog(builder.create());
+    }
+
+    /** Called for every change of the chat list search text. Returns true if the text was the secret PIN. */
+    public static boolean onSearchText(DialogsActivity fragment, String text) {
+        if (!WyrixLock.isPin(text)) {
+            return false;
+        }
+        // run after the text watcher has returned, because closing search changes the text
+        AndroidUtilities.runOnUIThread(() -> {
+            fragment.wyrixCloseSearch();
+            WyrixLock.setSpace(!WyrixLock.space);
+            toast(WyrixLock.space ? "Secret space. Type the PIN again or leave the app to exit." : "Secret space closed.");
+        });
+        return true;
     }
 
     /** Blanks a locked chat before anything of it is visible. */
@@ -120,6 +205,13 @@ public class WyrixChatTools {
     public static void onChatResume(ChatActivity chat) {
         final View view = chat.getFragmentView();
         if (view == null) {
+            return;
+        }
+        if (WyrixLock.blocked(chat.getCurrentAccount(), chat.getDialogId())) {
+            cover(chat);
+            if (!chat.isInPreviewMode()) {
+                AndroidUtilities.runOnUIThread(chat::finishFragment, 300);
+            }
             return;
         }
         if (!WyrixLock.needsUnlock(chat.getCurrentAccount(), chat.getDialogId())) {

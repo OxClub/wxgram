@@ -66,6 +66,7 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int translateInfoRow;
     private int translateProviderRow;
     private int hiddenChatsRow;
+    private int secretPinRow;
     private int privacyHeaderRow;
     private int ghostTypingRow;
     private int ghostTypingInfoRow;
@@ -107,6 +108,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         translateRow = rowCount++;
         translateProviderRow = rowCount++;
         hiddenChatsRow = rowCount++;
+        secretPinRow = rowCount++;
         translateInfoRow = rowCount++;
         privacyHeaderRow = rowCount++;
         ghostTypingRow = rowCount++;
@@ -167,6 +169,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                 toggleAutoTranslate(view);
             } else if (position == hiddenChatsRow) {
                 WyrixChatTools.showHidden(this);
+            } else if (position == secretPinRow) {
+                WyrixChatTools.setupPin(this);
             } else if (position == translateProviderRow) {
                 chooseProvider();
             } else if (position == ghostTypingRow) {
@@ -474,7 +478,9 @@ public class WyrixSettingsActivity extends BaseFragment {
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setIcon(0);
                     if (position == hiddenChatsRow) {
-                        textCell.setText("Show hidden chats", false);
+                        textCell.setText("Show hidden chats", true);
+                    } else if (position == secretPinRow) {
+                        textCell.setText("Secret space PIN", false);
                     } else if (position == translateProviderRow) {
                         textCell.setTextAndValue("Translation service", WyrixTranslator.NAMES[WyrixTranslator.provider()], false);
                     } else if (position == quietStartRow) {
@@ -553,7 +559,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == hiddenChatsRow || position == translateProviderRow || position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
+            return position == hiddenChatsRow || position == secretPinRow || position == translateProviderRow || position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
                     || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
