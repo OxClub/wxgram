@@ -36,11 +36,11 @@ new_method = '''    private void wyrixOfferDefaultFolders() {
             if (!prefs.getBoolean("auto_folders", true)) {
                 return;
             }
-            final String key = "folders_done_" + getUserConfig().getClientUserId();
+            final String key = "folders_done2_" + getUserConfig().getClientUserId();
             if (prefs.getBoolean(key, false)) {
                 return;
             }
-            boolean ready = getParentActivity() != null && !isPaused() && !inPreviewMode && !askingForPermissions
+            boolean ready = getParentActivity() != null && !isPaused() && !inPreviewMode
                     && getMessagesController().dialogFiltersLoaded && getUserConfig().filtersLoaded;
             if (!ready) {
                 if (wyrixOfferTries++ < 120) {
@@ -49,7 +49,8 @@ new_method = '''    private void wyrixOfferDefaultFolders() {
                 return;
             }
             prefs.edit().putBoolean(key, true).apply();
-            if (!getMessagesController().getDialogFilters().isEmpty()) {
+            // the list always contains "All chats", which is not a folder of the user's
+            if (getMessagesController().getDialogFilters().stream().anyMatch(f -> !f.isDefault())) {
                 return;
             }
             WyrixFolders.createDefaults(this);

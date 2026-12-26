@@ -165,6 +165,51 @@ edit("ui/Components/TranslateButton.java", [
      "menuView.setImageResource(UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation || MessagesController.getInstance(currentAccount).getTranslateController().wyrixClientTranslate(dialogId) ?", 1),
 ])
 
+# show "Translate" in the long-press menu by default (Telegram hides it until enabled in settings)
+edit_once = JAVA / "messenger/TranslateController.java"
+t = edit_once.read_text(encoding="utf-8")
+old = 'getBoolean("translate_button", false));'
+if old in t:
+    edit_once.write_text(t.replace(old, 'getBoolean("translate_button", true));'), encoding="utf-8")
+    print("patched: Translate button on by default")
+elif 'getBoolean("translate_button", true));' not in t:
+    sys.exit("ERROR: translate_button default not found")
+
+# ask once, so users can find auto-translate without digging through settings
+chat = JAVA / "ui/ChatActivity.java"
+t = chat.read_text(encoding="utf-8")
+if "wyrixAskAutoTranslate" not in t:
+    anchor = "    @Override\n    public void onResume() {\n        super.onResume();\n"
+    if t.count(anchor) != 1:
+        sys.exit(f"ERROR: onResume anchor found {t.count(anchor)} times in ChatActivity.java")
+    method = '''    private void wyrixAskAutoTranslate() {
+        final android.content.SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("wyrix", android.content.Context.MODE_PRIVATE);
+        if (prefs.contains("auto_translate") || getParentActivity() == null || getUserConfig().isPremium() || DialogObject.isEncryptedDialog(getDialogId()) || inPreviewMode) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Auto-translate chats?");
+        builder.setMessage("Foreign-language chats will be translated automatically. Their message text is sent to Google Translate (you can change the service in WXGRAM Settings). Secret chats are never sent.");
+        builder.setPositiveButton("Turn on", (d, w) -> prefs.edit().putBoolean("auto_translate", true).apply());
+        builder.setNegativeButton("No", (d, w) -> prefs.edit().putBoolean("auto_translate", false).apply());
+        showDialog(builder.create());
+    }
+
+'''
+    chat.write_text(t.replace(anchor, method + anchor + "        wyrixAskAutoTranslate();\n"), encoding="utf-8")
+    print("patched: auto-translate question")
+
+# the translation bar at the top of a chat has its own Premium check
+chat = JAVA / "ui/ChatActivity.java"
+t = chat.read_text(encoding="utf-8")
+old = "getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation ?\n"
+new = "getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation || getMessagesController().getTranslateController().wyrixClientTranslate(getDialogId()) ?\n"
+if new not in t:
+    if t.count(old) != 1:
+        sys.exit(f"ERROR: translation bar anchor found {t.count(old)} times in ChatActivity.java")
+    chat.write_text(t.replace(old, new), encoding="utf-8")
+    print("patched: translation bar for non-Premium")
+
 # The translator library and OkHttp declare "needs compileSdk 37", but Telegram's fingerprint
 # code does not compile against 37. Stay on 36 and switch off only that declaration check.
 for module in ("TMessagesProj", "TMessagesProj_App"):
