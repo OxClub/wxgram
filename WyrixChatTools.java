@@ -35,6 +35,7 @@ public class WyrixChatTools {
     public static final int MENU_TRANSLATE_DRAFT = 9901;
     public static final int MENU_PRIVACY = 9902;
     public static final int MENU_STUDY = 9903;
+    public static final int MENU_EXPORT = 9904;
 
     private static final String[] LANGUAGES = {"English", "Chinese (Simplified)", "Chinese (Traditional)", "Hindi", "Russian", "Arabic", "Spanish", "Japanese", "Korean", "Indonesian"};
     private static final String[] CODES = {"en", "zh-CN", "zh-TW", "hi", "ru", "ar", "es", "ja", "ko", "id"};
@@ -46,6 +47,14 @@ public class WyrixChatTools {
     public static boolean onMenu(ChatActivity chat, ChatActivityEnterView input, int id) {
         if (id == MENU_TRANSLATE_DRAFT) {
             translateDraft(chat, input);
+            return true;
+        }
+        if (id == MENU_EXPORT) {
+            if (chat.getMessagesController().isPeerNoForwards(chat.getDialogId())) {
+                toast("This chat does not allow saving its content, so it cannot be exported.");
+            } else {
+                chat.presentFragment(new WyrixExportActivity(chat.getDialogId()));
+            }
             return true;
         }
         if (id == MENU_STUDY) {

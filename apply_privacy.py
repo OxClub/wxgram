@@ -9,7 +9,8 @@ JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
 
 for name, folder in (("WyrixLock.java", "messenger"), ("WyrixChatTools.java", "ui"),
                      ("WyrixKeywords.java", "messenger"), ("WyrixExtras.java", "ui"),
-                     ("WyrixAssistantActivity.java", "ui"), ("WyrixStudyActivity.java", "ui")):
+                     ("WyrixAssistantActivity.java", "ui"), ("WyrixStudyActivity.java", "ui"),
+                     ("WyrixExportActivity.java", "ui")):
     src = HERE / name
     if not src.is_file():
         sys.exit(f"ERROR: {src} not found. Keep {name} next to apply_privacy.py.")
@@ -39,6 +40,7 @@ edit("ui/ChatActivity.java", [
      "            if (currentEncryptedChat == null) { // WXGRAM privacy\n"
      "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_TRANSLATE_DRAFT, R.drawable.msg_translate, \"Translate my message\");\n"
      "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_STUDY, R.drawable.msg_openin, \"Study mode\");\n"
+     "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_EXPORT, R.drawable.msg_shareout, \"Export chat\");\n"
      "            }\n"
      "            headerItem.lazilyAddSubItem(WyrixChatTools.MENU_PRIVACY, R.drawable.msg_secret, \"Lock or hide chat\");\n"
      "            if (currentChat != null && !currentChat.creator"),
