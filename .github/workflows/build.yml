@@ -63,6 +63,12 @@ jobs:
           echo "Manifest label check:"
           grep -n 'android:label' TMessagesProj/config/debug/AndroidManifest*.xml TMessagesProj/config/release/AndroidManifest*.xml
 
+      - name: Replace any old app name
+        working-directory: tg
+        run: |
+          grep -rliI 'wyrix telechat' TMessagesProj/src/main/java TMessagesProj/src/main/res TMessagesProj/src/main/AndroidManifest.xml TMessagesProj/config TMessagesProj_App/src 2>/dev/null | xargs -r sed -i 's/wyrix telechat/WXGRAM/gI'
+          grep -rhI 'name="AppName' TMessagesProj/src/main/res/values/strings.xml
+
       - name: Set package name
         working-directory: tg
         run: |
@@ -139,8 +145,16 @@ jobs:
           ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC"
           ls -lh TMessagesProj_App/build/outputs/apk/afat/release/*.apk
 
+      - name: Show the app name inside the APK
+        working-directory: tg
+        run: |
+          AAPT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/36.0.0/aapt2"
+          for apk in TMessagesProj_App/build/outputs/apk/afat/release/*.apk; do
+            "$AAPT" dump badging "$apk" | grep -E "^application-label:|^launchable-activity" || true
+          done
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: wyrix-telechat-apk
+          name: WXGRAM-apk
           path: tg/TMessagesProj_App/build/outputs/apk/**/*.apk
