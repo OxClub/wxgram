@@ -2,7 +2,7 @@
 """Run from the Telegram source root: python3 ../apply_settings.py
 Also replaces the Telegram logo on the Android 12+ launch splash screen.
 Adds a 'WXGRAM Settings' page (file WyrixSettingsActivity.java next to this script) to the
-Settings screen, plus the first working option: Ghost mode / hide typing status."""
+Settings screen, plus the launch splash."""
 import sys, pathlib
 
 ROOT = pathlib.Path(".")
@@ -43,19 +43,6 @@ else:
         "settings click")
     SA.write_text(s, encoding="utf-8")
     print("patched: SettingsActivity.java")
-
-# 3. Ghost mode: do not send 'typing...'
-MC = JAVA / "messenger/MessagesController.java"
-m = read(MC)
-if "ghost_typing" in m:
-    print("skip (already applied): MessagesController.java")
-else:
-    sig = "    public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {\n"
-    m = replace_once(m, sig, sig +
-        '        if (ApplicationLoader.applicationContext.getSharedPreferences("wyrix", Context.MODE_PRIVATE).getBoolean("ghost_typing", false)) {\n            return false;\n        }\n',
-        "sendTyping")
-    MC.write_text(m, encoding="utf-8")
-    print("patched: MessagesController.java")
 
 # 4. Launch splash (Android 12+): your logo instead of Telegram's
 for rel in ("values-v31/styles.xml", "values-night/styles.xml"):

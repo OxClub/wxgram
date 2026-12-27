@@ -52,7 +52,6 @@ import java.util.HashSet;
 public class WyrixSettingsActivity extends BaseFragment {
 
     public static final String PREFS = "wyrix";
-    public static final String KEY_GHOST_TYPING = "ghost_typing";
     public static final String CHANNEL_URL = "https://t.me/digital_booklibrary";
 
     private ListAdapter listAdapter;
@@ -67,9 +66,10 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int translateProviderRow;
     private int hiddenChatsRow;
     private int secretPinRow;
-    private int privacyHeaderRow;
-    private int ghostTypingRow;
-    private int ghostTypingInfoRow;
+    private int alertWordsRow;
+    private int filterWordsRow;
+    private int backupRow;
+    private int restoreRow;
     private int notifHeaderRow;
     private int quietRow;
     private int quietStartRow;
@@ -109,10 +109,11 @@ public class WyrixSettingsActivity extends BaseFragment {
         translateProviderRow = rowCount++;
         hiddenChatsRow = rowCount++;
         secretPinRow = rowCount++;
+        alertWordsRow = rowCount++;
+        filterWordsRow = rowCount++;
+        backupRow = rowCount++;
+        restoreRow = rowCount++;
         translateInfoRow = rowCount++;
-        privacyHeaderRow = rowCount++;
-        ghostTypingRow = rowCount++;
-        ghostTypingInfoRow = rowCount++;
         notifHeaderRow = rowCount++;
         quietRow = rowCount++;
         quietStartRow = rowCount++;
@@ -171,14 +172,16 @@ public class WyrixSettingsActivity extends BaseFragment {
                 WyrixChatTools.showHidden(this);
             } else if (position == secretPinRow) {
                 WyrixChatTools.setupPin(this);
+            } else if (position == alertWordsRow) {
+                WyrixExtras.editWords(this, org.telegram.messenger.WyrixKeywords.KEY_ALERT, "Keyword alerts");
+            } else if (position == filterWordsRow) {
+                WyrixExtras.editWords(this, org.telegram.messenger.WyrixKeywords.KEY_FILTER, "Keyword filter");
+            } else if (position == backupRow) {
+                WyrixExtras.backup(this);
+            } else if (position == restoreRow) {
+                WyrixExtras.restore(this);
             } else if (position == translateProviderRow) {
                 chooseProvider();
-            } else if (position == ghostTypingRow) {
-                boolean value = !prefs().getBoolean(KEY_GHOST_TYPING, false);
-                prefs().edit().putBoolean(KEY_GHOST_TYPING, value).apply();
-                if (view instanceof TextCheckCell) {
-                    ((TextCheckCell) view).setChecked(value);
-                }
             } else if (position == autoFoldersRow) {
                 boolean autoOn = !prefs().getBoolean("auto_folders", true);
                 prefs().edit().putBoolean("auto_folders", autoOn).apply();
@@ -386,7 +389,6 @@ public class WyrixSettingsActivity extends BaseFragment {
         sb.append("Contacts permission: ").append(permissionState("android.permission.READ_CONTACTS")).append('\n');
         sb.append("Quiet hours: ").append(prefs().getBoolean(WyrixQuiet.KEY_ENABLED, false) ? "on" : "off").append('\n');
         sb.append("Snooze: ").append(WyrixQuiet.snoozeLabel()).append('\n');
-        sb.append("Hide typing: ").append(prefs().getBoolean(KEY_GHOST_TYPING, false) ? "on" : "off");
         final String text = sb.toString();
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         builder.setTitle("Diagnostics");
@@ -480,7 +482,15 @@ public class WyrixSettingsActivity extends BaseFragment {
                     if (position == hiddenChatsRow) {
                         textCell.setText("Show hidden chats", true);
                     } else if (position == secretPinRow) {
-                        textCell.setText("Secret space PIN", false);
+                        textCell.setText("Secret space PIN", true);
+                    } else if (position == alertWordsRow) {
+                        textCell.setText("Keyword alerts", true);
+                    } else if (position == filterWordsRow) {
+                        textCell.setText("Keyword filter", true);
+                    } else if (position == backupRow) {
+                        textCell.setText("Back up WXGRAM settings", true);
+                    } else if (position == restoreRow) {
+                        textCell.setText("Restore from backup", false);
                     } else if (position == translateProviderRow) {
                         textCell.setTextAndValue("Translation service", WyrixTranslator.NAMES[WyrixTranslator.provider()], false);
                     } else if (position == quietStartRow) {
@@ -504,8 +514,6 @@ public class WyrixSettingsActivity extends BaseFragment {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == translateHeaderRow) {
                         headerCell.setText("Translation");
-                    } else if (position == privacyHeaderRow) {
-                        headerCell.setText("Ghost mode");
                     } else if (position == foldersHeaderRow) {
                         headerCell.setText("Folders");
                     } else if (position == notifHeaderRow) {
@@ -523,8 +531,6 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextCheckCell checkCell = (TextCheckCell) holder.itemView;
                     if (position == translateRow) {
                         checkCell.setTextAndCheck("Auto-translate chats", prefs().getBoolean("auto_translate", false), true);
-                    } else if (position == ghostTypingRow) {
-                        checkCell.setTextAndCheck("Hide typing status", prefs().getBoolean(KEY_GHOST_TYPING, false), false);
                     } else if (position == autoFoldersRow) {
                         checkCell.setTextAndCheck("Create default folders automatically", prefs().getBoolean("auto_folders", true), true);
                     } else if (position == quietRow) {
@@ -538,8 +544,6 @@ public class WyrixSettingsActivity extends BaseFragment {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == translateInfoRow) {
                         cell.setText("Translates incoming messages in foreign-language chats. Tap the bar at the top of a chat to switch back to the original.");
-                    } else if (position == ghostTypingInfoRow) {
-                        cell.setText("People won't see \"typing...\" while you write to them.");
                     } else if (position == foldersInfoRow) {
                         cell.setText("On first use, if you have no folders, Groups, Channels and Bots folders are created once. They sync to your other Telegram apps.");
                     } else if (position == quietInfoRow) {
@@ -559,7 +563,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == hiddenChatsRow || position == secretPinRow || position == translateProviderRow || position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
+            return position == hiddenChatsRow || position == secretPinRow || position == alertWordsRow || position == filterWordsRow || position == backupRow || position == restoreRow || position == translateProviderRow || position == translateRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
                     || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
@@ -590,11 +594,11 @@ public class WyrixSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == translateHeaderRow || position == privacyHeaderRow || position == foldersHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
+            if (position == translateHeaderRow || position == foldersHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
                 return 2;
-            } else if (position == translateRow || position == ghostTypingRow || position == autoFoldersRow || position == quietRow || position == themeRow) {
+            } else if (position == translateRow || position == autoFoldersRow || position == quietRow || position == themeRow) {
                 return 3;
-            } else if (position == translateInfoRow || position == ghostTypingInfoRow || position == foldersInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
+            } else if (position == translateInfoRow || position == foldersInfoRow || position == quietInfoRow || position == themeInfoRow || position == archiveInfoRow || position == aboutInfoRow) {
                 return 4;
             } else {
                 return 1;

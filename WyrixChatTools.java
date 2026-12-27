@@ -228,7 +228,7 @@ public class WyrixChatTools {
         }, chat::finishFragment);
     }
 
-    private static void authenticate(BaseFragment fragment, Runnable success, Runnable failure) {
+    static void authenticate(BaseFragment fragment, Runnable success, Runnable failure) {
         Activity activity = fragment.getParentActivity();
         if (!(activity instanceof FragmentActivity)) {
             return;

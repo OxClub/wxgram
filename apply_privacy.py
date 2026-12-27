@@ -7,7 +7,8 @@ ROOT = pathlib.Path(".")
 HERE = pathlib.Path(__file__).resolve().parent
 JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
 
-for name, folder in (("WyrixLock.java", "messenger"), ("WyrixChatTools.java", "ui")):
+for name, folder in (("WyrixLock.java", "messenger"), ("WyrixChatTools.java", "ui"),
+                     ("WyrixKeywords.java", "messenger"), ("WyrixExtras.java", "ui")):
     src = HERE / name
     if not src.is_file():
         sys.exit(f"ERROR: {src} not found. Keep {name} next to apply_privacy.py.")
@@ -143,6 +144,9 @@ edit("ui/Adapters/DialogsSearchAdapter.java", [
 
 # no notifications for locked or hidden chats, so their text never shows on the lock screen
 edit("messenger/NotificationsController.java", [
+    ("    public void processNewMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {\n",
+     "    public void processNewMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {\n"
+     "        WyrixKeywords.onNewMessages(currentAccount, messageObjects); // WXGRAM privacy\n"),
     ("                MessageObject messageObject = messageObjects.get(a);\n                if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||",
      "                MessageObject messageObject = messageObjects.get(a);\n"
      "                if (WyrixLock.isLocked(currentAccount, messageObject.getDialogId())) { // WXGRAM privacy\n"
@@ -152,4 +156,94 @@ edit("messenger/NotificationsController.java", [
      "                    long original_dialog_id = dialog_id;\n"
      "                    if (WyrixLock.isLocked(currentAccount, dialog_id)) {\n                        continue;\n                    }\n"
      "                    long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(messageObject));\n                    if (messageObject.messageOwner.mentioned) {"),
+])
+
+# locked chats show no message preview in the chat list or in search
+edit("ui/Cells/DialogCell.java", [
+    ('            if (!TextUtils.isEmpty(customMessage)) {\n                timeString = "";\n',
+     f'''            // ---- WXGRAM privacy ----
+            final long wyrixId = currentDialogFolderId != 0 && message != null ? message.getDialogId() : currentDialogId;
+            if ({M}.isLocked(currentAccount, wyrixId)) {{
+                messageString = "Locked chat";
+                if (currentDialogFolderId == 0) {{
+                    messageNameString = null;
+                }}
+                typingString = "";
+                buttonString = null;
+                printingStringType = -1;
+                thumbsCount = 0;
+                drawForwardIcon = false;
+                drawGiftIcon = false;
+                currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
+            }}
+
+            if (!TextUtils.isEmpty(customMessage)) {{
+                timeString = "";
+'''),
+])
+
+# hidden chats are not named in the "Archived chats" row (or the community row)
+p = JAVA / "ui/Cells/DialogCell.java"
+s = p.read_text(encoding="utf-8")
+anchor = "            if (messagesController.isHiddenByUndo(dialog.id)) {\n"
+check = (f"            if ({M}.concealed(currentAccount, dialog.id)) {{ // WXGRAM privacy names\n"
+         "                continue;\n            }\n")
+if "WXGRAM privacy names" not in s:
+    if anchor not in s:
+        sys.exit("ERROR: name list anchor not found in DialogCell.java")
+    p.write_text(s.replace(anchor, check + anchor), encoding="utf-8")
+    print("patched: DialogCell.java names")
+
+# keyword filter: cover matching messages; nothing is deleted
+edit("ui/Cells/ChatMessageCell.java", [
+    ("                                 boolean lastInChatList) {\n        if (attachedToWindow && !frozen) {\n",
+     "                                 boolean lastInChatList) {\n"
+     "        setForeground(org.telegram.messenger.WyrixKeywords.coverFor(messageObject)); // WXGRAM privacy\n"
+     "        if (attachedToWindow && !frozen) {\n"),
+])
+
+# long-press "Translate" uses the service chosen in WXGRAM Settings
+edit("ui/Components/TranslateAlert2.java", [
+    ("        final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();\n",
+     "        if (!reqSum && reqRichMessage == null) { // WXGRAM privacy\n"
+     "            wyrixTranslate();\n            return;\n        }\n\n"
+     "        final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();\n"),
+    ("    public void translate() {\n",
+     """    private int wyrixRequest;
+
+    private void wyrixTranslate() {
+        final int request = ++wyrixRequest;
+        String lang = toLanguage == null ? "en" : toLanguage.split("_")[0];
+        if ("nb".equals(lang)) {
+            lang = "no";
+        }
+        final TLRPC.TL_textWithEntities source = new TLRPC.TL_textWithEntities();
+        source.text = reqText == null ? "" : reqText.toString();
+        if (reqMessageEntities != null) {
+            source.entities = reqMessageEntities;
+        }
+        org.telegram.messenger.WyrixTranslator.translate(source, normalizeLanguage(lang), (result, rateLimit) -> {
+            if (request != wyrixRequest) {
+                return;
+            }
+            if (result != null) {
+                firstTranslation = false;
+                final TLRPC.TL_textWithEntities text = preprocess(source, result);
+                CharSequence translated = SpannableStringBuilder.valueOf(text.text);
+                MessageObject.addEntitiesToText(translated, text.entities, false, true, false, false);
+                textView.setText(preprocessText(translated));
+                adapter.updateMainView(textViewContainer);
+            } else if (firstTranslation) {
+                dismiss();
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.getString(R.string.TranslationFailedAlert2));
+            } else {
+                BulletinFactory.of((FrameLayout) containerView, resourcesProvider).createErrorBulletin(LocaleController.getString(R.string.TranslationFailedAlert2)).show();
+                headerView.toLanguageTextView.setText(languageName(toLanguage = prevToLanguage));
+                adapter.updateMainView(textViewContainer);
+            }
+        });
+    }
+
+    public void translate() {
+"""),
 ])
