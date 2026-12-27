@@ -8,7 +8,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
 
 for name, folder in (("WyrixLock.java", "messenger"), ("WyrixChatTools.java", "ui"),
-                     ("WyrixKeywords.java", "messenger"), ("WyrixExtras.java", "ui")):
+                     ("WyrixKeywords.java", "messenger"), ("WyrixExtras.java", "ui"),
+                     ("WyrixAssistantActivity.java", "ui"), ("WyrixStudyActivity.java", "ui")):
     src = HERE / name
     if not src.is_file():
         sys.exit(f"ERROR: {src} not found. Keep {name} next to apply_privacy.py.")
@@ -37,6 +38,7 @@ edit("ui/ChatActivity.java", [
      "            updateTranslateItemVisibility();\n"
      "            if (currentEncryptedChat == null) { // WXGRAM privacy\n"
      "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_TRANSLATE_DRAFT, R.drawable.msg_translate, \"Translate my message\");\n"
+     "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_STUDY, R.drawable.msg_openin, \"Study mode\");\n"
      "            }\n"
      "            headerItem.lazilyAddSubItem(WyrixChatTools.MENU_PRIVACY, R.drawable.msg_secret, \"Lock or hide chat\");\n"
      "            if (currentChat != null && !currentChat.creator"),
@@ -247,3 +249,18 @@ edit("ui/Components/TranslateAlert2.java", [
     public void translate() {
 """),
 ])
+
+# "Voice assistant" in the chat list's three-dot menu (own marker: the file is already patched above)
+p = JAVA / "ui/DialogsActivity.java"
+s = p.read_text(encoding="utf-8")
+if "WyrixAssistantActivity" not in s:
+    anchor = "        io.setDimAlpha(0x08);\n\n        final Activity activity = getParentActivity();\n"
+    if s.count(anchor) != 1:
+        sys.exit("ERROR: options menu anchor not found in DialogsActivity.java")
+    p.write_text(s.replace(anchor,
+        "        io.setDimAlpha(0x08);\n"
+        "        if (communityId == 0) {\n"
+        "            io.add(R.drawable.msg_voicechat, \"Voice assistant\", () -> presentFragment(new WyrixAssistantActivity()));\n"
+        "        }\n\n"
+        "        final Activity activity = getParentActivity();\n"), encoding="utf-8")
+    print("patched: DialogsActivity.java assistant menu")
