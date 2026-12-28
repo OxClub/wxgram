@@ -56,6 +56,7 @@ jobs:
           python3 ../apply_intro.py
           python3 ../apply_translate.py
           python3 ../apply_privacy.py
+          python3 ../apply_play.py
 
       - name: Force app label in manifests
         working-directory: tg
@@ -88,6 +89,7 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           sed -i "s/^APP_VERSION_CODE=.*/APP_VERSION_CODE=$((7421 + RUN_NUMBER))/" gradle.properties
+          sed -i "s/^APP_VERSION_NAME=.*/APP_VERSION_NAME=1.0.0/" gradle.properties
           grep APP_VERSION gradle.properties
 
       - name: Set your Telegram API keys
