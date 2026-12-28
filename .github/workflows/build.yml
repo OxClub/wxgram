@@ -150,6 +150,10 @@ jobs:
           sed -i "/^        afat {/,/^        }/ s/abiFilters .*/abiFilters ${ABIS}/" TMessagesProj_App/build.gradle
           # Play Store bundle: Play sends each phone only its own part
           sed -i '/^        bundleAfat {/,/^        }/ s/abiFilters .*/abiFilters "arm64-v8a", "armeabi-v7a"/' TMessagesProj_App/build.gradle
+          # Play's automatic protection needs Android 7.0 (SDK 24) or newer
+          sed -i 's/^\( *\)minSdk \(Version \)\?23$/\1minSdk 24/' TMessagesProj_App/build.gradle
+          grep -n "minSdk" TMessagesProj_App/build.gradle
+          grep -q "minSdk 24" TMessagesProj_App/build.gradle
           echo "ABI check:"
           grep -n "abiFilters" TMessagesProj_App/build.gradle
 
