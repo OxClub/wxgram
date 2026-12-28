@@ -78,6 +78,7 @@ public class WyrixSettingsActivity extends BaseFragment {
     private int quietInfoRow;
     private int appearanceHeaderRow;
     private int themeRow;
+    private int galleryRow;
     private int themeInfoRow;
     private int foldersHeaderRow;
     private int autoFoldersRow;
@@ -121,6 +122,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         snoozeRow = rowCount++;
         quietInfoRow = rowCount++;
         appearanceHeaderRow = rowCount++;
+        galleryRow = rowCount++;
         themeRow = rowCount++;
         themeInfoRow = rowCount++;
         foldersHeaderRow = rowCount++;
@@ -202,6 +204,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                 chooseSnooze();
             } else if (position == diagnosticsRow) {
                 showDiagnostics();
+            } else if (position == galleryRow) {
+                presentFragment(new WyrixThemeActivity());
             } else if (position == themeRow) {
                 toggleDarkBlueTheme();
             } else if (position == archiveRow) {
@@ -483,6 +487,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                         textCell.setText("Show hidden chats", true);
                     } else if (position == secretPinRow) {
                         textCell.setText("Secret space PIN", true);
+                    } else if (position == galleryRow) {
+                        textCell.setText("Themes and text colour", true);
                     } else if (position == alertWordsRow) {
                         textCell.setText("Keyword alerts", true);
                     } else if (position == filterWordsRow) {
@@ -564,7 +570,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
             return position == hiddenChatsRow || position == secretPinRow || position == alertWordsRow || position == filterWordsRow || position == backupRow || position == restoreRow || position == translateProviderRow || position == translateRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
-                    || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
+                    || position == galleryRow || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
         }
 
         @Override

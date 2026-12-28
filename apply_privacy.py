@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run from the Telegram source root, after apply_translate.py: python3 ../apply_privacy.py
 Adds "Translate my message", chat lock, hidden chats and the secret space."""
-import sys, pathlib
+import sys, pathlib, json, zipfile
 
 ROOT = pathlib.Path(".")
 HERE = pathlib.Path(__file__).resolve().parent
@@ -10,12 +10,37 @@ JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
 for name, folder in (("WyrixLock.java", "messenger"), ("WyrixChatTools.java", "ui"),
                      ("WyrixKeywords.java", "messenger"), ("WyrixExtras.java", "ui"),
                      ("WyrixAssistantActivity.java", "ui"), ("WyrixStudyActivity.java", "ui"),
-                     ("WyrixExportActivity.java", "ui")):
+                     ("WyrixExportActivity.java", "ui"),
+                     ("WyrixThemes.java", "messenger"), ("WyrixThemeActivity.java", "ui")):
     src = HERE / name
     if not src.is_file():
         sys.exit(f"ERROR: {src} not found. Keep {name} next to apply_privacy.py.")
     (JAVA / folder / name).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
     print(f"copied: {name}")
+
+def install_themes():
+    """Unpacks the theme zip that sits next to this script into the app's assets."""
+    for path in sorted(HERE.glob("*.zip")):
+        with zipfile.ZipFile(path) as z:
+            found = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "themes.json"]
+            if not found:
+                continue
+            base = found[0][:-len("themes.json")]
+            themes = json.loads(z.read(found[0]).decode("utf-8"))["themes"]
+            out = ROOT / "TMessagesProj/src/main/assets/wyrix_themes"
+            out.mkdir(parents=True, exist_ok=True)
+            entries = []
+            for i, theme in enumerate(themes):
+                # plain names: some of the pack's file names are not plain ASCII
+                name = f"w{i + 1:03d}.jpg"
+                (out / name).write_bytes(z.read(base + theme["wallpaper"]))
+                entries.append({"name": theme["name"], "wallpaper": name, "colors": theme["colors"]})
+            (out / "themes.json").write_text(json.dumps(entries), encoding="utf-8")
+            print(f"themes installed: {len(entries)} from {path.name}")
+            return
+    sys.exit("ERROR: theme zip not found. Upload WXGRAM_100_Premium_BuiltIn_Themes.zip next to apply_privacy.py.")
+
+install_themes()
 
 def edit(rel, edits):
     p = JAVA / rel
@@ -42,6 +67,8 @@ edit("ui/ChatActivity.java", [
      "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_STUDY, R.drawable.msg_openin, \"Study mode\");\n"
      "                headerItem.lazilyAddSubItem(WyrixChatTools.MENU_EXPORT, R.drawable.msg_shareout, \"Export chat\");\n"
      "            }\n"
+     "            headerItem.lazilyAddSubItem(WyrixChatTools.MENU_THEMES, R.drawable.msg_theme, \"Themes\");\n"
+     "            headerItem.lazilyAddSubItem(WyrixChatTools.MENU_TEXT_COLOR, R.drawable.msg_colors, \"Text colour\");\n"
      "            headerItem.lazilyAddSubItem(WyrixChatTools.MENU_PRIVACY, R.drawable.msg_secret, \"Lock or hide chat\");\n"
      "            if (currentChat != null && !currentChat.creator"),
     ("                    topicsPanel.close();\n                }\n                if (id == -1) {\n",
@@ -57,9 +84,16 @@ edit("ui/ChatActivity.java", [
 edit("ui/LaunchActivity.java", [
     ("        super.onStop();\n        GramWalletStorageAuth.onActivityStopped(this);\n",
      f"        super.onStop();\n        {M}.onAppStopped(); // WXGRAM privacy\n        GramWalletStorageAuth.onActivityStopped(this);\n"),
+    ("            if (!UserConfig.getInstance(currentAccount).isClientActivated()) {\n                return; // wait until the user has logged in\n",
+     "            if (!org.telegram.messenger.WyrixThemes.pickerShown()) {\n                return; // the theme gallery comes first\n            }\n"
+     "            if (!UserConfig.getInstance(currentAccount).isClientActivated()) {\n                return; // wait until the user has logged in\n"),
 ])
 
 edit("ui/DialogsActivity.java", [
+    ("        AndroidUtilities.runOnUIThread(this::wyrixOfferDefaultFolders, 2500);\n",
+     "        if (!WyrixThemeActivity.showOnce(this)) {\n"
+     "            AndroidUtilities.runOnUIThread(this::wyrixOfferDefaultFolders, 2500);\n"
+     "        }\n"),
     ("    public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {\n",
      f'''    // ---- WXGRAM privacy ----
     public void wyrixCloseSearch() {{
@@ -263,6 +297,45 @@ if "WyrixAssistantActivity" not in s:
         "        io.setDimAlpha(0x08);\n"
         "        if (communityId == 0) {\n"
         "            io.add(R.drawable.msg_voicechat, \"Voice assistant\", () -> presentFragment(new WyrixAssistantActivity()));\n"
+        "            io.add(R.drawable.msg_theme, \"Themes and text colour\", () -> presentFragment(new WyrixThemeActivity()));\n"
         "        }\n\n"
         "        final Activity activity = getParentActivity();\n"), encoding="utf-8")
     print("patched: DialogsActivity.java assistant menu")
+
+edit("ui/ActionBar/Theme.java", [
+    ("    public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {\n",
+     "    public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {\n"
+     "        final SparseIntArray wyrix = org.telegram.messenger.WyrixThemes.colors(currentTheme != null && currentTheme.isDark()); // WXGRAM privacy\n"
+     "        if (wyrix != null) {\n"
+     "            final int wyrixIndex = wyrix.indexOfKey(key);\n"
+     "            if (wyrixIndex >= 0) {\n"
+     "                return wyrix.valueAt(wyrixIndex);\n"
+     "            }\n"
+     "        }\n"),
+    ("    public static Drawable getCachedWallpaperNonBlocking() {\n",
+     "    public static Drawable getCachedWallpaperNonBlocking() {\n"
+     "        final Drawable wyrix = org.telegram.messenger.WyrixThemes.wallpaper();\n"
+     "        if (wyrix != null) {\n"
+     "            return wyrix;\n"
+     "        }\n"),
+])
+
+# text colour of one chat: the chat's own colour provider answers first
+p = JAVA / "ui/ChatActivity.java"
+s = p.read_text(encoding="utf-8")
+if "wyrixChatColor" not in s:
+    start = s.find("    public class ThemeDelegate implements Theme.ResourcesProvider")
+    old = "        public int getColor(int key) {\n"
+    at = s.find(old, start)
+    if start < 0 or at < 0:
+        sys.exit("ERROR: ThemeDelegate.getColor not found in ChatActivity.java")
+    at += len(old)
+    s = s[:at] + (
+        "            if (key == Theme.key_chat_messageTextOut || key == Theme.key_chat_messageTextIn) {\n"
+        "                final int wyrixChatColor = org.telegram.messenger.WyrixThemes.chatTextColor(currentAccount, dialog_id, key == Theme.key_chat_messageTextOut);\n"
+        "                if (wyrixChatColor != 0) {\n"
+        "                    return wyrixChatColor;\n"
+        "                }\n"
+        "            }\n") + s[at:]
+    p.write_text(s, encoding="utf-8")
+    print("patched: ChatActivity.java chat text colour")
