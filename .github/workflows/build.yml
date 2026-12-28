@@ -10,7 +10,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - name: Checkout this repo (script and icons)
         uses: actions/checkout@v4
@@ -25,6 +25,9 @@ jobs:
           git -C tg checkout -q FETCH_HEAD
           git -C tg submodule update --init --recursive --depth 1
           ls tg/TMessagesProj_Modules/media | head
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -79,6 +82,14 @@ jobs:
           fi
           grep APP_PACKAGE gradle.properties
 
+      - name: Version code (Play Store needs a higher one on every upload)
+        working-directory: tg
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          sed -i "s/^APP_VERSION_CODE=.*/APP_VERSION_CODE=$((7421 + RUN_NUMBER))/" gradle.properties
+          grep APP_VERSION gradle.properties
+
       - name: Set your Telegram API keys
         working-directory: tg
         env:
@@ -125,8 +136,10 @@ jobs:
               echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
             } >> gradle.properties
             echo "Signing with YOUR key"
+            echo "AAB_NAME=WXGRAM-aab" >> "$GITHUB_ENV"
           else
             echo "No signing secrets found: using Telegram's public sample key. Do not share this APK."
+            echo "AAB_NAME=WXGRAM-aab-test-key-NOT-FOR-PLAY" >> "$GITHUB_ENV"
           fi
 
       - name: Keep only 64-bit ARM (much smaller APK)
@@ -135,6 +148,8 @@ jobs:
           ABIS: '"arm64-v8a"'
         run: |
           sed -i "/^        afat {/,/^        }/ s/abiFilters .*/abiFilters ${ABIS}/" TMessagesProj_App/build.gradle
+          # Play Store bundle: Play sends each phone only its own part
+          sed -i '/^        bundleAfat {/,/^        }/ s/abiFilters .*/abiFilters "arm64-v8a", "armeabi-v7a"/' TMessagesProj_App/build.gradle
           echo "ABI check:"
           grep -n "abiFilters" TMessagesProj_App/build.gradle
 
@@ -158,3 +173,15 @@ jobs:
         with:
           name: WXGRAM-apk
           path: tg/TMessagesProj_App/build/outputs/apk/**/*.apk
+
+      - name: Build Play Store bundle (AAB)
+        working-directory: tg
+        run: |
+          ./gradlew :TMessagesProj_App:bundleBundleAfatRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC"
+          ls -lh TMessagesProj_App/build/outputs/bundle/*/*.aab
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.AAB_NAME }}
+          path: tg/TMessagesProj_App/build/outputs/bundle/**/*.aab
