@@ -12,7 +12,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -59,7 +61,12 @@ public class WyrixSettingsActivity extends BaseFragment {
     @SuppressWarnings("FieldCanBeLocal")
     private LinearLayoutManager layoutManager;
 
+    // apply_settings.py fills in "owner/name" of the repository that builds the app
+    private static final String GITHUB_REPO = "WXGRAM_GITHUB_REPO";
+
     private int rowCount;
+    private int iconRow;
+    private int githubRow;
     private int translateHeaderRow;
     private int translateRow;
     private int translateInfoRow;
@@ -105,6 +112,7 @@ public class WyrixSettingsActivity extends BaseFragment {
 
     private void updateRows() {
         rowCount = 0;
+        iconRow = rowCount++;
         translateHeaderRow = rowCount++;
         translateRow = rowCount++;
         translateProviderRow = rowCount++;
@@ -134,6 +142,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         archiveInfoRow = rowCount++;
         aboutHeaderRow = rowCount++;
         diagnosticsRow = rowCount++;
+        githubRow = GITHUB_REPO.contains("/") ? rowCount++ : -1;
         channelRow = rowCount++;
         aboutInfoRow = rowCount++;
     }
@@ -210,6 +219,10 @@ public class WyrixSettingsActivity extends BaseFragment {
                 toggleDarkBlueTheme();
             } else if (position == archiveRow) {
                 archiveMutedChannels();
+            } else if (position == githubRow) {
+                if (getParentActivity() != null) {
+                    Browser.openUrl(getParentActivity(), "https://github.com/" + GITHUB_REPO);
+                }
             } else if (position == channelRow) {
                 if (getParentActivity() != null) {
                     Browser.openUrl(getParentActivity(), CHANNEL_URL);
@@ -462,6 +475,25 @@ public class WyrixSettingsActivity extends BaseFragment {
         return listView;
     }
 
+    /** The app's own launcher icon and name, shown at the top of the page. */
+    private View appIconHeader(Context context) {
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setGravity(Gravity.CENTER_HORIZONTAL);
+        header.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        ImageView icon = new ImageView(context);
+        icon.setImageDrawable(context.getPackageManager().getApplicationIcon(context.getApplicationInfo()));
+        header.addView(icon, LayoutHelper.createLinear(88, 88, 0, 20, 0, 8));
+        TextView name = new TextView(context);
+        name.setText("WXGRAM");
+        name.setTextSize(20);
+        name.setTypeface(AndroidUtilities.bold());
+        name.setGravity(Gravity.CENTER);
+        name.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        header.addView(name, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 16));
+        return header;
+    }
+
     private class ListAdapter extends RecyclerListView.SelectionAdapter {
 
         private final Context mContext;
@@ -509,6 +541,8 @@ public class WyrixSettingsActivity extends BaseFragment {
                         textCell.setText("Create default folders now", false);
                     } else if (position == diagnosticsRow) {
                         textCell.setText("Diagnostics", true);
+                    } else if (position == githubRow) {
+                        textCell.setText("WXGRAM on GitHub", true);
                     } else if (position == archiveRow) {
                         textCell.setText("Archive muted channels", false);
                     } else {
@@ -570,7 +604,7 @@ public class WyrixSettingsActivity extends BaseFragment {
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
             return position == hiddenChatsRow || position == secretPinRow || position == alertWordsRow || position == filterWordsRow || position == backupRow || position == restoreRow || position == translateProviderRow || position == translateRow || position == autoFoldersRow || position == createFoldersRow || position == quietRow || position == quietStartRow || position == quietEndRow || position == snoozeRow
-                    || position == galleryRow || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow;
+                    || position == galleryRow || position == themeRow || position == archiveRow || position == diagnosticsRow || position == channelRow || position == githubRow;
         }
 
         @Override
@@ -579,6 +613,9 @@ public class WyrixSettingsActivity extends BaseFragment {
             switch (viewType) {
                 case 0:
                     view = new ShadowSectionCell(mContext);
+                    break;
+                case 5:
+                    view = appIconHeader(mContext);
                     break;
                 case 2:
                     view = new HeaderCell(mContext, 22);
@@ -600,6 +637,9 @@ public class WyrixSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemViewType(int position) {
+            if (position == iconRow) {
+                return 5;
+            }
             if (position == translateHeaderRow || position == foldersHeaderRow || position == notifHeaderRow || position == appearanceHeaderRow || position == toolsHeaderRow || position == aboutHeaderRow) {
                 return 2;
             } else if (position == translateRow || position == autoFoldersRow || position == quietRow || position == themeRow) {

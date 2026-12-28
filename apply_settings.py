@@ -25,6 +25,9 @@ page_dst = JAVA / "ui/WyrixSettingsActivity.java"
 if not page_src.is_file():
     sys.exit(f"ERROR: {page_src} not found. Keep WyrixSettingsActivity.java next to apply_settings.py.")
 page_dst.write_text(page_src.read_text(encoding="utf-8"), encoding="utf-8")
+# GitHub sets GITHUB_REPOSITORY ("owner/name") during a build, so no link has to be typed in
+import os
+page_dst.write_text(page_dst.read_text(encoding="utf-8").replace("WXGRAM_GITHUB_REPO", os.environ.get("GITHUB_REPOSITORY", "")), encoding="utf-8")
 print("copied: WyrixSettingsActivity.java")
 
 # 2. Settings screen: new row + click

@@ -339,3 +339,19 @@ if "wyrixChatColor" not in s:
         "            }\n") + s[at:]
     p.write_text(s, encoding="utf-8")
     print("patched: ChatActivity.java chat text colour")
+
+# Play review login: Telegram's test numbers (99966XYYYY) go to the test servers, where the
+# login code is fixed. Every other number uses the normal servers, as before.
+edit("ui/LoginActivity.java", [
+    ("            if (countryState == COUNTRY_STATE_EMPTY) {\n",
+     "            // WXGRAM privacy: review login\n"
+     "            final String wyrixNumber = PhoneFormat.stripExceptNumbers(\"\" + codeField.getText() + phoneField.getText());\n"
+     "            final boolean wyrixTest = wyrixNumber.length() == 10 && wyrixNumber.startsWith(\"99966\");\n"
+     "            if (activityMode == MODE_LOGIN && !BuildVars.DEBUG_VERSION && ConnectionsManager.getInstance(currentAccount).isTestBackend() != wyrixTest) {\n"
+     "                ConnectionsManager.getInstance(currentAccount).switchBackend(false);\n"
+     "                testBackend = wyrixTest;\n"
+     "            }\n"
+     "            if (countryState == COUNTRY_STATE_EMPTY) {\n"),
+    ("            } else if (countryState == COUNTRY_STATE_INVALID && !BuildVars.DEBUG_VERSION",
+     "            } else if (countryState == COUNTRY_STATE_INVALID && !wyrixTest && !BuildVars.DEBUG_VERSION"),
+])
