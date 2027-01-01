@@ -355,3 +355,32 @@ edit("ui/LoginActivity.java", [
     ("            } else if (countryState == COUNTRY_STATE_INVALID && !BuildVars.DEBUG_VERSION",
      "            } else if (countryState == COUNTRY_STATE_INVALID && !wyrixTest && !BuildVars.DEBUG_VERSION"),
 ])
+
+# Login codes arrive inside Telegram, so these lines must name Telegram, not this app.
+import re
+fixed = 0
+for f in sorted((ROOT / "TMessagesProj/src/main/res").glob("values*/strings.xml")):
+    s = f.read_text(encoding="utf-8")
+    new, n = re.subn(r'(<string name="SentAppCode(?:Title|WithPhone)?">)(.*?)(</string>)',
+                     lambda m: m.group(1) + m.group(2).replace("WXGRAM", "Telegram") + m.group(3), s, flags=re.S)
+    if new != s:
+        f.write_text(new, encoding="utf-8")
+        fixed += 1
+english = (ROOT / "TMessagesProj/src/main/res/values/strings.xml").read_text(encoding="utf-8")
+if not re.search(r'name="SentAppCode">[^<]*Telegram', english):
+    sys.exit("ERROR: the login code message does not name Telegram")
+print(f"login code message names Telegram ({fixed} file(s) changed)")
+
+# Play Store version. Set in build.gradle itself so that it wins over anything in the workflow.
+# Change VERSION_NAME for each new release; the version code rises by itself with every build.
+import os
+VERSION_NAME = "1.0.1"
+p = ROOT / "TMessagesProj_App/build.gradle"
+s = p.read_text(encoding="utf-8")
+code = 8000 + int(os.environ.get("GITHUB_RUN_NUMBER") or 1)  # shown on Play as code * 10 + 1
+s, a = re.subn(r"(?m)^(\s*defaultConfig\.versionCode\s*=).*$", rf"\g<1> {code}", s)
+s, b = re.subn(r"(?m)^(\s*versionName\s+).*$", rf'\g<1>"{VERSION_NAME}"', s)
+if (a, b) != (1, 1):
+    sys.exit("ERROR: version lines not found in TMessagesProj_App/build.gradle")
+p.write_text(s, encoding="utf-8")
+print(f"version {VERSION_NAME}, Play version code {code}1")
